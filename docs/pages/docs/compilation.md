@@ -8,7 +8,7 @@ description: How a .scrippo file becomes bash, and what the generated program co
 ## Pipeline
 
 1. **Parse.** Indentation builds the tree. `@info` is validated and kept only as metadata.
-2. **Import.** `@import` loads the standard library, packages, and files. Each imported scrippo file repeats this step.
+2. **Import.** `@import` loads the standard library and other files. Each imported scrippo file repeats this step.
 3. **Macros.** Interfaces named by `@inherit name` are applied, `@inherit` in a parameter list is replaced by the parent parameter list, and [custom types](/define) are replaced by the types they name. An unknown `@name` fails here. `@hook` bodies are kept and emitted as bash functions that run around the command.
 4. **Check.** Duplicate command names and const reassignment fail here.
 5. **Emit.** The tree becomes bash. Parameter binding, type tests, usage text, and command dispatch are generated.
@@ -36,7 +36,7 @@ Math values, the ones with spaces around `+ - * / %`, become `$(bc <<< "...")`. 
 
 ## Install sandbox
 
-`scrippolib install` compiles each package with a root set to the downloaded tree. An import whose real path is outside that root, or outside the embedded standard library, is an error. The compile does not run the package. `@hook pre-install` and `@hook post-install` blocks are a separate step and do run, before and after publication.
+`scrippolib install` does not compile what it installs. `@hook pre-install` and `@hook post-install` blocks are compiled on their own and run before and after publication.
 
 ## Failure
 

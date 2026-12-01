@@ -27,58 +27,21 @@ pub fn compile_source(path: &Path, source: &str) -> Result<String> {
 
 pub fn compile_program(path: &Path, program: ast::Program) -> Result<String> {
     let expanded = macros::expand_program(path, program)?;
-    compile_expanded(path, expanded, false)
+    compile_expanded(path, expanded)
 }
 
-/// Compile an installable library without a script entry point or CLI dispatch.
-pub fn compile_package(path: &Path, sandbox_root: &Path) -> Result<String> {
-    let root = sandbox_root
-        .canonicalize()
-        .map_err(|e| error::CompileError::at(sandbox_root, 0, e.to_string()))?;
-    let path = path
-        .canonicalize()
-        .map_err(|e| error::CompileError::at(path, 0, e.to_string()))?;
-    if !path.starts_with(&root) {
-        return Err(error::CompileError::at(
-            &path,
-            0,
-            "package is outside the package sandbox",
-        ));
-    }
-    let program = parse::parse_file(&path)?;
-    let expanded = macros::expand_program_sandboxed(&path, program, &root)?;
-    compile_expanded(&path, expanded, true)
-}
-
-fn compile_expanded(path: &Path, expanded: macros::ExpandResult, library: bool) -> Result<String> {
-    if library
-        && expanded
-            .program
-            .body
-            .iter()
-            .any(|stmt| matches!(stmt, ast::Stmt::Function { name, .. } if name.is_empty()))
-    {
-        return Err(error::CompileError::at(
-            path,
-            0,
-            "packages must expose named functions or commands; put executable root commands in scripts (@info --script)",
-        ));
-    }
+fn compile_expanded(path: &Path, expanded: macros::ExpandResult) -> Result<String> {
     check::check_program(path, &expanded.program)?;
-    let mut bash = if library {
-        emit::emit_library(&expanded.program)?
-    } else {
-        let name = path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .filter(|s| {
-                !s.is_empty()
-                    && s.chars()
-                        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
-            })
-            .unwrap_or("script");
-        emit::emit_program_named(&expanded.program, name)?
-    };
+    let name = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .filter(|s| {
+            !s.is_empty()
+                && s.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+        })
+        .unwrap_or("script");
+    let mut bash = emit::emit_program_named(&expanded.program, name)?;
 
     let needs_helpers = program_needs_helpers(&expanded.program);
     if needs_helpers || !expanded.prelude_bash.is_empty() {

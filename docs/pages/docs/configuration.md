@@ -31,13 +31,13 @@ Turning `autoload` on prints a reminder to eval the shell hook. The hook is what
 
 ## autoload
 
-With `autoload=true`, entering a directory defines aliases from that directory and its parents. The nearest directory wins on a name clash. Then global scripts fill in names that are still unused.
+With `autoload=true`, entering a directory defines aliases from that directory and its parents. The nearest directory wins on a name clash. Then the project's `.scrippo/lib`, `~/.scrippo/lib`, and `~/.scrippo/scripts` fill in names that are still unused.
 
 | Found | Alias | Expands to |
 | --- | --- | --- |
-| `package.scrippo`, or any file with a scrippo shebang | `package` | `scrippo <path>` |
+| `deploy.scrippo`, or any file with a scrippo shebang | `deploy` | `scrippo <path>` |
 | Top-level `.build` in `.scrippo/commands.scrippo` | `build` | `scrippo <path> build` |
-| `~/.scrippo/scripts/hello.scrippo` | `hello` | `scrippo <path>` |
+| `~/.scrippo/lib/hello.scrippo` | `hello` | `scrippo <path>` |
 
 Dotfiles are skipped, except the project command file (`.scrippo/commands.scrippo` or a legacy `.scrippo` file). A file whose `@info` says `--autoload disable` contributes no alias. `--autoload enable` is the default and still requires the global `autoload` setting to be true.
 
@@ -59,7 +59,7 @@ Completion of `scrippo` itself follows the wrapper's modes. After you choose a m
 
 ## editor
 
-After creating a local or global script or package, `scrippolib new` opens its new `.scrippo` file with this command. For example, `scrippo --configure editor="nvim"` followed by `scrippolib new script -g myscript` opens the global script in Neovim.
+`scrippolib new` and `scrippolib edit` open files with this command unless [`scrippolib` has its own `editor`](/scrippolib#editor). For example, `scrippo --configure editor="nvim"` followed by `scrippolib new -g myfile` opens the new file in Neovim.
 
 The command runs through Bash with the file path appended as one quoted argument. Arguments and quoted executable paths are supported, for example `scrippo --configure editor="cursor --wait"`. Scrippo inherits the terminal and waits for the editor command to finish. A launch failure or nonzero exit reports an error and preserves the created file. Existing files are never opened or overwritten by `scrippolib new`.
 

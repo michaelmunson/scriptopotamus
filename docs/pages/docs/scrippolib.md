@@ -1,14 +1,15 @@
 ---
 title: scrippolib
-description: The package manager for scrippo. Create, install, update, list, and remove packages and scripts.
+description: The package manager for scrippo. Create, edit, install, update, list, and remove files.
 ---
 
-`scrippo` compiles and runs scripts. `scrippolib` is the separate command that manages the packages and scripts they use: it creates new ones, and installs, updates, lists, and removes them. It replaces the old `scrippo -n`, `-i`, `-ls`, and `-rm`, which no longer exist.
+`scrippo` compiles and runs scripts. `scrippolib` is the separate command that manages [files](/files): it creates, edits, and deletes your own, and installs, updates, lists, and removes shared ones. It replaces the old `scrippo -n`, `-i`, `-ls`, and `-rm`, which no longer exist.
 
 ```bash
 scrippolib init                       # create .scrippo in this directory
-scrippolib new package mylib          # start a package
-scrippolib new script greet           # start a script
+scrippolib new greet                  # start a file
+scrippolib edit greet                 # open it again
+scrippolib delete greet               # remove it, after asking
 scrippolib install shell              # from the registry
 scrippolib install -g shell           # into ~/.scrippo
 scrippolib install https://github.com/owner/helpers.git
@@ -41,48 +42,44 @@ Set `SCRIPPOLIB_CORE` to run a different core binary. `scrippolib install` of a 
 | Command | Result |
 | --- | --- |
 | `init` | Create `.scrippo` in the current directory. Safe to repeat. It creates an environment here even if a parent already has one. |
-| `new package <name> [-g]` | Create `.scrippo/lib/<name>.scrippo` (`-g`: `~/.scrippo/lib`). |
-| `new script <name> [-g]` | Create `<name>.scrippo` in the current directory (`-g`: `~/.scrippo/scripts`). |
-| `install <name> [-g] [--tag VERSION]` | Install the packages and scripts that a registry name, repository, or directory provides. |
+| `new <name> [-g]` | Create `.scrippo/lib/<name>.scrippo` (`-g`: `~/.scrippo/lib`) and open it. |
+| `edit <name> [-g]` | Open a file you wrote. |
+| `delete <name> [-g]` | Delete a file you wrote, after asking. |
+| `install <name> [-g] [--tag VERSION]` | Install the files that a registry name, repository, or directory provides. |
 | `update [<name>] [-g]` | Upgrade one install, or everything in the scope, to the newest version of the source it came from. |
-| `uninstall <name> [-g]` | Remove an installed package or script. |
+| `uninstall <name> [-g]` | Remove an installed file. |
 | `list [-g]` | List what is installed, with versions and origins. |
 | `info <name> [-g]` | Show an installed entry's metadata, or the registry's entry when it is not installed. |
-| `configure [registry=<url>]` | Print settings, or set them. |
+| `configure [<key>=<value>]` | Print settings, or set them: `registry`, `editor`. |
 | `-V` / `--version` | Print the version. |
 
 Every command takes `--help`.
 
 ## Scopes
 
-`-g` / `--global` works on `~/.scrippo` (or `SCRIPPO_HOME`): packages in `lib/`, scripts in `scripts/`. Without it the scope is the project:
+`-g` / `--global` works on `~/.scrippo` (or `SCRIPPO_HOME`), where files are in `lib/`. Without it the scope is the project: `new` and `install` write to the nearest initialized project's `.scrippo/lib`. The global directory never counts as a project, so run `scrippolib init` in the project root first.
 
-- packages go to the nearest initialized project's `.scrippo/lib`. The global directory never counts as a project, so run `scrippolib init` in the project root first.
-- scripts go to the current directory.
+`update`, `uninstall`, `list`, and `info` look only in the scope you name. See [Project layout](/layout) for how `scrippo` finds files afterwards.
 
-`update`, `uninstall`, `list`, and `info` look only in the scope you name. See [Project layout](/layout) for how `scrippo` finds each of these afterwards.
+## Your own files
 
-## Create packages and scripts
+`new` writes a starter file and opens it in your editor. It starts with an `@info` block, so it can be installed as it is: the name is the file name and the version is `0.1.0`. See [Files](/files#create-one) for its contents. Edit the description, and raise the version when you publish a change.
 
-`new package` and `new script` write a starter file and, when an [editor is configured](/configuration#editor), open it. Each file starts with an `@info` block, so it can be installed as it is: the name is the file name, the version is `0.1.0`, and the kind is `--package` or `--script`. A script is a shebang, the `@info`, and a root command `.()`:
+Names start with a letter or `_` and then use letters, digits, `_`, or `-`. An existing file is never overwritten or opened. With `-g`, a file of that name in the older `~/.scrippo/scripts` also counts as existing. If the editor cannot launch or exits with an error, you get an error and the new file is kept.
 
-```scrippo
-#! /usr/bin/env scrippo
-@info
-  --name greet
-  --version 0.1.0
-  --description "A greet script"
-  --script
+`edit` and `delete` work on `<name>.scrippo`: without `-g`, in the project's `.scrippo/lib` and the current directory; with it, in `~/.scrippo/lib` and `~/.scrippo/scripts`. When two files share the name, `edit` asks which one and `delete` asks about each. `delete` only removes a file you answer `y` or `yes` to. Installed files are refused; use `update` and `uninstall` for those.
 
-.()
-  -> "root command"
-```
+### Editor
 
-A package is the same `@info` with `--package`, followed by a comment where its functions go. Edit the description, and raise the version when you publish a change.
+`new` and `edit` use the first of:
 
-Names start with a letter or `_` and then use letters, digits, `_`, or `-`. An existing file is never overwritten or opened. If the editor cannot launch or exits with an error, you get an error and the new file is kept.
+1. `scrippolib configure editor=<command>`, for example `editor=nvim` or `editor='code --wait'` (`editor=` unsets it).
+2. The [`editor` setting of `scrippo`](/configuration#editor).
+3. `nvim`, then `$VISUAL`, `$EDITOR`, `vim`, `vi`, and `nano`.
 
-The files are plain files. Delete them directly; `uninstall` only removes things that `install` put there. To share one, [publish it](/publishing); the `@info` block is described on [Metadata](/metadata).
+The file path is appended to the command. An editor found in step 3 is only opened from an interactive terminal; otherwise `new` just creates the file.
+
+To share a file, [publish it](/publishing); the `@info` block is described on [Metadata](/metadata).
 
 ## A typical workflow
 
@@ -91,7 +88,7 @@ Write a helper library and use it from a project:
 ```bash
 cd myproject
 scrippolib init
-scrippolib new package strings        # edit .scrippo/lib/strings.scrippo
+scrippolib new strings                # edit .scrippo/lib/strings.scrippo
 ```
 
 ```scrippo
@@ -102,7 +99,7 @@ Use something somebody else published:
 
 ```bash
 scrippolib install shell              # a registry name
-scrippolib install -g ai              # a script, available as `scrippo ai` everywhere
+scrippolib install -g ai              # available as `scrippo ai` everywhere
 scrippolib update                     # later, pick up new versions
 ```
 
@@ -115,7 +112,7 @@ Share your own: put the files in a Git repository with `@info`, tag a version, a
 | `SCRIPPO_HOME` | Replaces `~/.scrippo` for the global scope and the config path. |
 | `SCRIPPOLIB_CONFIG` | Exact path of the `scrippolib` config file. |
 | `SCRIPPOLIB_CORE` | Core binary the wrapper execs. |
-| `SCRIPPO_CONFIG` | `scrippo`'s config file, which holds the `editor` that `new` opens. |
+| `SCRIPPO_CONFIG` | `scrippo`'s config file, whose `editor` is the fallback for `new` and `edit`. |
 
 ## Next
 

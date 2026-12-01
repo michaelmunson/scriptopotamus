@@ -65,7 +65,7 @@ M.BUILTINS = {
   },
   define = {
     signature = '@define type name<type[=default]>\n@define interface name(params...)\n  body',
-    description = 'Name a custom type, or an interface that functions and commands apply with `@inherit name`. Top level only. Definitions are visible in the whole file and in files that import its source; they emit no runtime code. A package installed with scrippolib is compiled bash and exports none.',
+    description = 'Name a custom type, or an interface that functions and commands apply with `@inherit name`. Top level only. Definitions are visible in the whole file and in files that import its source; they emit no runtime code. Compiled bash exports none.',
     macro = true,
     snippet = 'define ${1|type,interface|} ${2:name}',
   },
@@ -77,17 +77,17 @@ M.BUILTINS = {
   },
   import = {
     signature = '@import path [--as .command|function]',
-    description = 'Inlines another scrippo or bash file, or a standard library (`scrippo/*`, `scrippo/io`, `scrippo/types`, `scrippo/path`). Relative paths and globs resolve from the importing file. Each file is imported once per scope. Local package management requires an environment created with bare `scrippo -i`; global storage is searched separately and never counts as a project. Use `--as .command` or `--as function` to wrap the imported script.',
+    description = 'Inlines another scrippo or bash file, or a standard library (`scrippo/*`, `scrippo/io`, `scrippo/types`, `scrippo/path`). Relative paths and globs resolve from the importing file. Each file is imported once per scope. A bare name finds `<name>.scrippo` in the project `.scrippo/lib` (see `scrippolib init`), then `~/.scrippo/lib` and `~/.scrippo/scripts`. Any file can be imported; an imported root command `.()` is left out when the importer has its own. Use `--as .command` or `--as function` to wrap the imported file.',
     macro = true,
     snippet = 'import ${1:scrippo/*}',
     flags = {},
   },
   info = {
-    signature = '@info\n  --name <name>\n  --version <version>\n  --description <text>\n  --script | --package',
+    signature = '@info\n  --name <name>\n  --version <version>\n  --description <text>\n  --autoload enable|disable',
     description = 'File metadata at the top, after shebang and comments. All values are literals. Installable entries require a name matching the filename and a version matching the stable Git tag. Autoload defaults to enable; disable omits shell aliases. Options form an indented block; parentheses and inline arguments are rejected. Emits no runtime code.',
     macro = true,
     snippet = 'info\n  --name ${1:name}\n  --version ${2:1.0.0}\n  --description "${3:description}"',
-    flags = { '--name', '--description', '--version', '--author', '--license', '--repository', '--script', '--package', '--autoload' },
+    flags = { '--name', '--description', '--version', '--author', '--license', '--repository', '--autoload' },
   },
 }
 

@@ -25,13 +25,13 @@ With no arguments, `scrippo` prints usage and exits 1.
 
 `-c`, `--noexec`, `--configure`, `--hook`, `--env`, and `--complete` are mutually exclusive modes.
 
-A filename that exists is used as given. A bare name such as `hello` or `hello.scrippo` resolves to the nearest `<name>.scrippo` walking upward from the current directory, then to `~/.scrippo/scripts`. A directory argument uses `<dir>/commands.scrippo` when that file exists. Details are on [Scripts](/scripts).
+A filename that exists is used as given. A bare name such as `hello` or `hello.scrippo` resolves to the nearest `<name>.scrippo` walking upward from the current directory, then to the project's `.scrippo/lib`, `~/.scrippo/lib`, and `~/.scrippo/scripts`. A directory argument uses `<dir>/commands.scrippo` when that file exists. Details are on [Files](/files#run-one).
 
-## Packages and scripts
+## Managing files
 
-`scrippo` does not create, install, or remove packages and scripts. [`scrippolib`](/scrippolib) does: `scrippolib new package|script`, `install`, `update`, `uninstall`, `list`, `info`, and `init`. They replace `scrippo -n`, `-i`, `-ls`, and `-rm`, which now fail as unknown options.
+`scrippo` does not create, install, or remove files. [`scrippolib`](/scrippolib) does: `scrippolib new`, `edit`, `delete`, `install`, `update`, `uninstall`, `list`, `info`, and `init`. They replace `scrippo -n`, `-i`, `-ls`, and `-rm`, which now fail as unknown options.
 
-Local packages need a project environment. Run `scrippolib init` in your project root to create `.scrippo`; commands in descendants then use its `.scrippo/lib`. The global directory is excluded from project lookup. If `.scrippo` is a legacy command file rather than a directory, create the directory layout first. See [Project layout](/layout).
+Project files need a project environment. Run `scrippolib init` in your project root to create `.scrippo`; commands in descendants then use its `.scrippo/lib`. The global directory is excluded from project lookup. If `.scrippo` is a legacy command file rather than a directory, create the directory layout first. See [Project layout](/layout).
 
 ## Configuration and the shell
 
@@ -56,7 +56,7 @@ scrippo-core --init
 
 | Variable | Effect |
 | --- | --- |
-| `SCRIPPO_HOME` | Replaces `~/.scrippo` for packages, scripts, and the default config path. |
+| `SCRIPPO_HOME` | Replaces `~/.scrippo` for global files and the default config path. |
 | `SCRIPPO_CONFIG` | Exact path of the config file. |
 | `SCRIPPO_CORE` | Core binary the wrapper execs. |
 | `SCRIPPO_SHELL` | `bash` or `zsh`, set by the hook when it reloads `--env`. |

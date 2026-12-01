@@ -384,7 +384,30 @@ do
 
   text = '@import my'
   r = at({ text }, 1, #text, { import_dir = dir })
-  check('project packages', r and has(labels(r), 'mylib'), vim.inspect(labels(r)))
+  check('project lib names', r and has(labels(r), 'mylib'), vim.inspect(labels(r)))
+
+  local previous_home = vim.env.SCRIPPO_HOME
+  local home = vim.fn.tempname()
+  vim.fn.mkdir(home .. '/lib', 'p')
+  vim.fn.mkdir(home .. '/scripts', 'p')
+  vim.fn.writefile({ '' }, home .. '/lib/shared.scrippo')
+  vim.fn.writefile({ '' }, home .. '/scripts/shared.scrippo')
+  vim.fn.writefile({ '' }, home .. '/scripts/oldie.scrippo')
+  vim.env.SCRIPPO_HOME = home
+  text = '@import ol'
+  r = at({ text }, 1, #text, { import_dir = dir })
+  check('old global scripts names', r and has(labels(r), 'oldie'), vim.inspect(labels(r)))
+  local shared = {}
+  for _, item in ipairs(r and r.items or {}) do
+    if item.label == 'shared' then
+      shared[#shared + 1] = item.detail
+    end
+  end
+  eq('global lib wins over old scripts', shared, { 'global file' })
+  vim.env.SCRIPPO_HOME = previous_home
+
+  local info = require('scrippo.data').BUILTINS.info
+  check('info has no kinds', not has(info.flags, '--script') and not has(info.flags, '--package') and not info.signature:find('%-%-package'), info.signature)
 
   text = '@import "./lib/ut'
   r = at({ text }, 1, #text, { import_dir = dir })

@@ -7,7 +7,7 @@ A scrippo source file is a sequence of statements. A statement is one logical li
 
 ## Names
 
-Function, command, and variable names are ASCII. A variable or function starts with a letter or `_`, then letters, digits, or `_`. Command names may also contain `-`. Package and script names used by the CLI start with a letter or `_` and may contain `-`.
+Function, command, and variable names are ASCII. A variable or function starts with a letter or `_`, then letters, digits, or `_`. Command names may also contain `-`. File names used by the CLI start with a letter or `_` and may contain `-`.
 
 ```scrippo
 count<int>=1

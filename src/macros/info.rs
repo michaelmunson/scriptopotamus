@@ -26,21 +26,6 @@ impl Version {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum FileKind {
-    Script,
-    Package,
-}
-
-impl FileKind {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Script => "script",
-            Self::Package => "package",
-        }
-    }
-}
-
 /// File metadata is optional; installable entries additionally require a name and version.
 #[derive(Clone, Debug)]
 pub struct FileInfo {
@@ -50,7 +35,6 @@ pub struct FileInfo {
     pub author: Option<String>,
     pub license: Option<String>,
     pub repository: Option<String>,
-    pub kind: Option<FileKind>,
     pub autoload: bool,
 }
 
@@ -63,7 +47,6 @@ impl Default for FileInfo {
             author: None,
             license: None,
             repository: None,
-            kind: None,
             autoload: true,
         }
     }
@@ -81,18 +64,8 @@ impl FileInfo {
                 return Err(error(format!("@info: duplicate option {flag}")));
             }
             match flag {
-                "--script" | "--package" => {
-                    if info.kind.is_some() {
-                        return Err(error(
-                            "@info: --script and --package are mutually exclusive".into(),
-                        ));
-                    }
-                    info.kind = Some(if flag == "--script" {
-                        FileKind::Script
-                    } else {
-                        FileKind::Package
-                    });
-                }
+                // Older files declared a kind. Every file is the same now.
+                "--script" | "--package" => {}
                 "--name" | "--description" | "--version" | "--author" | "--license"
                 | "--repository" | "--autoload" => {
                     i += 1;
@@ -213,15 +186,16 @@ impl FileInfo {
     }
 }
 
+/// The metadata of a file `scrippolib` can install.
 #[derive(Debug)]
-pub struct PackageInfo {
+pub struct EntryInfo {
     pub name: String,
     pub version: Version,
     pub description: String,
     pub metadata: FileInfo,
 }
 
-impl PackageInfo {
+impl EntryInfo {
     pub fn parse(path: &Path, line: usize, args: &[String]) -> Result<Self> {
         let error = |message| CompileError::at(path, line, message);
         let metadata = FileInfo::parse(path, line, args)?;

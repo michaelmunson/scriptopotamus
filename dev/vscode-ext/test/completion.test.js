@@ -225,3 +225,11 @@ test('defined types and interfaces complete', () => {
   assert.deepEqual(labels(defined, 'dog '), ['speak']);
   assert.deepEqual(labels(defined, 'dog speak --'), ['--loud']);
 });
+
+test('@info help has no file kinds', () => {
+  const { BUILTINS } = require('../src/docs');
+  const { flags, signature } = BUILTINS.info;
+  assert.ok(flags.includes('--autoload'));
+  assert.ok(!flags.includes('--script') && !flags.includes('--package'));
+  assert.ok(!/--(script|package)\b/.test(signature));
+});

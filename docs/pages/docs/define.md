@@ -127,5 +127,5 @@ An interface cannot include itself. Each definition takes one `@inherit` line. F
 - Types and interfaces have separate names. Built-in type names cannot be redefined.
 
 :::note
-Installing a package [compiles it to bash](/packages#compiled-packages), which keeps no definitions. To share them, import the `.scrippo` source: a file path, or a `.scrippo` package in a library directory.
+Compiled bash keeps no definitions. To share them, import the `.scrippo` source, by path or by name. Installed files are source, so their definitions come with them.
 :::

@@ -1,6 +1,6 @@
 ---
 title: Imports
-description: Compile-time @import of the standard library, packages, files, and globs.
+description: Compile-time @import of the standard library, files by name or path, and globs.
 ---
 
 `@import` copies another program into the file being compiled. There is no runtime loader. By the time bash runs, every imported function and command is already in the script.
@@ -34,28 +34,29 @@ These paths are built into the compiler:
 | `scrippo/config` or `config` | `config` |
 | `scrippo/*` | `scrippo/io`, `scrippo/types`, and `scrippo/path`, in that order |
 
-`scrippo/*` does not include `config`; import it by name. `config` always refers to the built-in module, so a package called `config` cannot be imported by that name. The helpers are documented in [Standard library](/standard-library).
+`scrippo/*` does not include `config`; import it by name. `config` always refers to the built-in module, so a file called `config.scrippo` cannot be imported by that name. The helpers are documented in [Standard library](/standard-library).
 
 The `scrippo/std` paths (`scrippo/std`, `scrippo/std/io`, `scrippo/std/*`, and the rest of that prefix) were removed. Importing one is a compile error that names the replacements: use `scrippo/*` in place of `scrippo/std`, and drop `std/` from a module path, so `scrippo/std/io` becomes `scrippo/io`.
 
-## Packages
+## By name
 
-A path with no `/` and no `.` is a package name. Lookup order:
+A path with no `/` and no `.` is a name. Lookup order:
 
-1. `<project>/.scrippo/lib/<name>.scrippo`
-2. `<project>/.scrippo/lib/<name>.bash`
-3. `~/.scrippo/lib/<name>.scrippo` (or `$SCRIPPO_HOME/lib`)
-4. `~/.scrippo/lib/<name>.bash`
+1. `<project>/.scrippo/lib/`
+2. `~/.scrippo/lib/` (or `$SCRIPPO_HOME/lib`)
+3. `~/.scrippo/scripts/`, where global files lived before `lib`
 
-The project is the nearest ancestor directory that contains a `.scrippo` directory, starting from the file that contains the import, excluding the global directory (`~/.scrippo` or `SCRIPPO_HOME`). `scrippolib init` creates a project environment in the current directory. Global imports still work without a project environment. A `.scrippo` source package wins over a compiled `.bash` of the same name, and a project package wins over a global one.
+In each directory, `<name>.scrippo` wins over a plain bash `<name>.bash`.
 
-A missing package is a compile error that names both search directories.
+The project is the nearest ancestor directory that contains a `.scrippo` directory, starting from the file that contains the import, excluding the global directory (`~/.scrippo` or `SCRIPPO_HOME`). `scrippolib init` creates a project environment in the current directory. Global imports still work without a project environment. The current directory is not searched by name; import a file there by path.
 
-While a package is being compiled for installation, this lookup is replaced by a sandbox: the importing file's directory, the repository root, `packages/`, and `.scrippo/lib/` inside that repository, and the standard library. The installer's own project and home are not visible. See [Installing](/installing).
+A missing name is a compile error that lists these directories.
+
+A file [installed](/installing) by `scrippolib` looks first at what came with it: its own directory, then the source's root, `packages/`, and `.scrippo/lib/`. After those it searches the lib it was installed into and the global directories.
 
 ## Files and globs
 
-Anything that is not a standard-library path or a package name is a filesystem path.
+Anything that is not a standard-library path or a name is a filesystem path.
 
 - `~/...` expands from `HOME`.
 - An absolute path is used as given.
@@ -74,10 +75,10 @@ scrippo app.scrippo project-one version --short
 
 A root command `.()` in the imported file becomes the body and parameters of the scope itself. Two root commands in one scope are an error.
 
-Without `--as`, imported top-level commands join the importer's command list. A repeated command name is a compile error. The same file may be imported once into each scope; each scope has its own inclusion set.
+Without `--as`, imported top-level commands join the importer's command list. A repeated command name is a compile error. An imported root command `.()` is left out when the importer defines its own; otherwise it becomes the importer's. The same file may be imported once into each scope; each scope has its own inclusion set.
 
 ## When imports run
 
 `@import` may appear at the top level or inside a function or command. Nested imports are processed while that body is compiled. `@info` in an imported file is metadata for that file and emits no code.
 
-Prefer packages and scoped imports once a file grows a command tree. An unscoped import of a script that has top-level statements will run those statements as part of the importer, because they are pasted into the program.
+Prefer scoped imports once a file grows a command tree. An unscoped import of a file that has top-level statements will run those statements as part of the importer, because they are pasted into the program.

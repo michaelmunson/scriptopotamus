@@ -52,7 +52,7 @@ scrippo app.scrippo math add 2 3
 
 * with parameters: every invocation that is not another top-level command goes to `.()`, including no arguments
 * with `.()` empty: runs only when there are no arguments
-* **a package cannot contain `.()`**; put it in a script (`--script`)
+* a file with `.()` can still be imported: the importer's own `.()` wins, and `--as` turns the imported root into the scope's body
 
 ## Parameters
 

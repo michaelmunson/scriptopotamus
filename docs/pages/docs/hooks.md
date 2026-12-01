@@ -81,7 +81,7 @@ A hook inside a plain function, an `if`, a loop, or any other block is a compile
 
 ```scrippo
 @info
-  --name greet --version 1.0.0 --package
+  --name greet --version 1.0.0
 
 @hook pre-install
   -> "preparing"
@@ -92,7 +92,7 @@ A hook inside a plain function, an `if`, a loop, or any other block is a compile
 
 `pre-install` runs before publication, and `post-install` runs after it. A failure in `pre-install` stops the install. A failure in `post-install` rolls it back. Each hook runs as its own script made from the file's `@import` lines and the hook body, so the file's commands and variables are not available. See [Installing](/installing#install-hooks).
 
-An install hook inside a command is a compile error. Install hooks are left out of the compiled script or package.
+An install hook inside a command is a compile error. Install hooks are left out of the compiled output.
 
 ## What hooks do not do
 

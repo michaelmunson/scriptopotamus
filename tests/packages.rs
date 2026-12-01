@@ -265,3 +265,197 @@ fn complete_local_script_commands_from_subdirectory() {
     std::env::set_current_dir(old).unwrap();
     assert!(got.contains(&"compile".to_string()), "{got:?}");
 }
+
+fn write(path: PathBuf, text: &str) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}
+
+#[test]
+fn files_in_the_old_global_scripts_dir_can_be_imported() {
+    let home = tempfile_dir();
+    let project = tempfile_dir();
+    write(
+        home.join("scripts/tool.scrippo"),
+        "@info\n  --name tool --version 1.0.0 --script\ngreet() -> \"from-tool\"\n",
+    );
+    write(project.join("app.scrippo"), "@import tool\ngreet\n");
+
+    let output = run_script(&home, &project, &["app.scrippo"]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "from-tool");
+}
+
+#[test]
+fn one_lib_file_can_be_run_and_imported_by_name() {
+    let home = tempfile_dir();
+    let project = tempfile_dir();
+    write(
+        project.join(".scrippo/lib/hello.scrippo"),
+        ".wave()\n  -> \"hi\"\n",
+    );
+    write(project.join("app.scrippo"), "@import hello --as .hello\n");
+    let nested = project.join("deep");
+    std::fs::create_dir_all(&nested).unwrap();
+
+    for (cwd, args) in [
+        (&nested, &["hello", "wave"][..]),
+        (&project, &["app.scrippo", "hello", "wave"][..]),
+    ] {
+        let output = run_script(&home, cwd, args);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "hi");
+    }
+}
+
+#[test]
+fn name_lookup_prefers_project_lib_then_global_lib_then_old_scripts() {
+    let home = tempfile_dir();
+    let project = tempfile_dir();
+    let places = [
+        (project.join(".scrippo/lib/who.scrippo"), "project"),
+        (home.join("lib/who.scrippo"), "global-lib"),
+        (home.join("scripts/who.scrippo"), "old-scripts"),
+    ];
+    for (path, answer) in &places {
+        write(path.clone(), &format!("who() -> \"{answer}\"\nwho\n"));
+    }
+    write(project.join("app.scrippo"), "@import who\n");
+
+    for (path, answer) in &places {
+        for args in [&["who"][..], &["app.scrippo"][..]] {
+            let output = run_script(&home, &project, args);
+            assert_eq!(
+                String::from_utf8_lossy(&output.stdout).trim(),
+                *answer,
+                "{args:?}: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+        }
+        std::fs::remove_file(path).unwrap();
+    }
+}
+
+#[test]
+fn an_installed_link_imports_what_came_with_it() {
+    let home = tempfile_dir();
+    let project = tempfile_dir();
+    let store = project.join(".scrippo");
+    let source = store.join(".scrippolib/installs/kit/content/source");
+    write(
+        source.join("kit/kit.scrippo"),
+        "@import ./beside.scrippo\n@import shared\n@import mine\nrun_kit()\n  beside\n  shared_fn\n  mine_fn\n",
+    );
+    write(
+        source.join("kit/beside.scrippo"),
+        "beside() -> \"beside\"\n",
+    );
+    write(
+        source.join("packages/shared.scrippo"),
+        "shared_fn() -> \"bundled\"\n",
+    );
+    // A snapshot with its own `.scrippo` must not hide the project's installs.
+    std::fs::create_dir_all(source.join(".scrippo")).unwrap();
+    write(
+        store.join("lib/mine.scrippo"),
+        "mine_fn() -> \"installed-beside\"\n",
+    );
+    // A same-named file of the user's does not replace the bundled one.
+    write(
+        store.join("lib/shared.scrippo"),
+        "shared_fn() -> \"users\"\n",
+    );
+    std::os::unix::fs::symlink(
+        source.join("kit/kit.scrippo"),
+        store.join("lib/kit.scrippo"),
+    )
+    .unwrap();
+    write(project.join("app.scrippo"), "@import kit\nrun_kit\n");
+
+    let output = run_script(&home, &project, &["app.scrippo"]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "beside\nbundled\ninstalled-beside\n"
+    );
+}
+
+#[test]
+fn env_aliases_every_lib_unless_info_disables_it() {
+    let home = tempfile_dir();
+    let project = tempfile_dir();
+    write(project.join(".scrippo/lib/inproject.scrippo"), "-> \"a\"\n");
+    write(home.join("lib/inglobal.scrippo"), "-> \"b\"\n");
+    write(home.join("scripts/inold.scrippo"), "-> \"c\"\n");
+    write(home.join("lib/compiled.bash"), "#!/usr/bin/env bash\n");
+    write(
+        home.join("lib/quiet.scrippo"),
+        "@info\n  --autoload disable\nquiet_fn() -> \"q\"\n",
+    );
+    let cfg = project.join("config");
+    std::fs::write(&cfg, "autoload=true\nautocomplete=false\n").unwrap();
+
+    let output = Command::new(bin())
+        .env("SCRIPPO_CONFIG", &cfg)
+        .env("SCRIPPO_HOME", &home)
+        .env("BASH_VERSION", "5.2")
+        .env_remove("ZSH_VERSION")
+        .current_dir(&project)
+        .arg("--env")
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    for name in ["inproject", "inglobal", "inold"] {
+        assert!(
+            stdout.contains(&format!("alias {name}=")),
+            "{name}: {stdout}"
+        );
+    }
+    for name in ["quiet", "compiled"] {
+        assert!(
+            !stdout.contains(&format!("alias {name}=")),
+            "{name}: {stdout}"
+        );
+    }
+}
+
+#[test]
+fn the_importers_root_command_wins_over_an_imported_one() {
+    let home = tempfile_dir();
+    let project = tempfile_dir();
+    write(
+        project.join("tool.scrippo"),
+        ".()\n  -> \"imported root\"\nhelper() -> \"helper\"\n",
+    );
+    write(
+        project.join("app.scrippo"),
+        "@import ./tool.scrippo\n.()\n  -> \"own root\"\n  helper\n",
+    );
+    // Without a root of its own, the importer still takes the imported one.
+    write(project.join("alias.scrippo"), "@import ./tool.scrippo\n");
+
+    for (file, expected) in [
+        ("app.scrippo", "own root\nhelper\n"),
+        ("alias.scrippo", "imported root\n"),
+    ] {
+        let output = run_script(&home, &project, &[file]);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(String::from_utf8_lossy(&output.stdout), expected, "{file}");
+    }
+}

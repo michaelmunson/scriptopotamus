@@ -90,19 +90,11 @@ impl Emitter {
 }
 
 pub fn emit_program(program: &Program) -> Result<String> {
-    emit_program_kind(program, false, "script")
+    emit_program_named(program, "script")
 }
 
 /// Like `emit_program`, but labels the root usage entry with `name`.
-pub fn emit_program_named(program: &Program, name: &str) -> Result<String> {
-    emit_program_kind(program, false, name)
-}
-
-pub fn emit_library(program: &Program) -> Result<String> {
-    emit_program_kind(program, true, "script")
-}
-
-fn emit_program_kind(program: &Program, library: bool, script_name: &str) -> Result<String> {
+pub fn emit_program_named(program: &Program, script_name: &str) -> Result<String> {
     let mut em = Emitter::new();
     if !script_name.is_empty() {
         em.script_name = script_name.to_string();
@@ -127,28 +119,19 @@ fn emit_program_kind(program: &Program, library: bool, script_name: &str) -> Res
         } if name.is_empty() => Some((params, docs, body)),
         _ => None,
     });
-    if !library {
-        if let Some((params, docs, body)) = root {
-            let name = em.script_name.clone();
-            usage::bind(&mut em, &name, params, docs, body, false);
-        } else {
-            usage::bind(&mut em, "", &[], &[], &program.body, false);
-        }
-        if !root.is_some_and(|(params, _, _)| usage::has_help(params)) {
-            em.emit_line("if [[ ${1-} == --help ]]; then _scrippo_usage; exit 0; fi");
-        }
+    if let Some((params, docs, body)) = root {
+        let name = em.script_name.clone();
+        usage::bind(&mut em, &name, params, docs, body, false);
+    } else {
+        usage::bind(&mut em, "", &[], &[], &program.body, false);
+    }
+    if !root.is_some_and(|(params, _, _)| usage::has_help(params)) {
+        em.emit_line("if [[ ${1-} == --help ]]; then _scrippo_usage; exit 0; fi");
     }
     for stmt in &program.body {
-        if let Stmt::Hook { name, line, .. } = stmt {
+        if let Stmt::Hook { name, .. } = stmt {
             if crate::parse::is_install_hook(name) {
                 continue;
-            }
-            if library {
-                return Err(CompileError::new(
-                    "<input>",
-                    *line,
-                    "@hook is not allowed in a library; it wraps command dispatch",
-                ));
             }
             let (call, after) = stmt::emit_hook(&mut em, stmt)?;
             if after {
@@ -164,9 +147,7 @@ fn emit_program_kind(program: &Program, library: bool, script_name: &str) -> Res
         }
         stmt::emit_stmt(&mut em, stmt)?;
     }
-    if !library {
-        emit_dispatch(&mut em)?;
-    }
+    emit_dispatch(&mut em)?;
     Ok(em.finish())
 }
 

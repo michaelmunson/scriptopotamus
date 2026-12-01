@@ -66,7 +66,7 @@ The hook records the aliases it created and deletes those names before defining 
 
 ## Editable command input
 
-The repository's `packages/shell/shell.scrippo` package exports `shell(text)`.
+The `shell` file in the default [registry](/registry) (`scrippolib install shell`) exports `shell(text)`.
 Copy it to your project's `.scrippo/lib/shell.scrippo` (or your global
 `~/.scrippo/lib/shell.scrippo`), and enable the hook above. Then:
 

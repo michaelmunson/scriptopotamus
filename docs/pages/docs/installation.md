@@ -49,6 +49,6 @@ Editor tooling is optional and documented on [Editors](/editors): `make build-ex
 
 ## Install scrippolib
 
-Creating, installing, and updating packages and scripts is done by `scrippolib`, which is built and installed separately. See [scrippolib](/scrippolib#get-it).
+Creating, installing, and updating files is done by `scrippolib`, which is built and installed separately. See [scrippolib](/scrippolib#get-it).
 
 Next: [Getting started](/getting-started).

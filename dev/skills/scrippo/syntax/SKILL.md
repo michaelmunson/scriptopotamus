@@ -18,7 +18,7 @@ Scrippo compiles to bash. Prefer scrippo syntax over raw bash unless a construct
 * prefer typed declarations (`name<type>=…`) over bare bash assigns
 * use `->` instead of `echo` for output
 * end blocks by outdenting; never write `fi` / `done` / `esac` (a line that is exactly one is a compile error)
-* keep bodies short; extract helpers or packages when a script grows
+* keep bodies short; extract helpers into other files when one grows
 
 ## Statements
 
@@ -76,7 +76,7 @@ other<opts=go>
 * top level only; visible anywhere in the program, including through imports (`--as` does not scope them); duplicate names and redefining a built-in type are errors
 * the type's default applies where a use gives none (not on repeatable or `ref` uses); a default at the use wins
 * a type may build on another; only one of them may give the literal set; `const` / `ref` may be added; never combine with a built-in kind (`<str opts>`)
-* installed packages are compiled bash and export no definitions; import the `.scrippo` source
+* compiled bash exports no definitions; import the `.scrippo` source (installed files are source)
 
 ## Values
 

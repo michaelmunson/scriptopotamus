@@ -18,7 +18,6 @@ pub struct ImportContext {
     pub(crate) definitions: Definitions,
     pub import_dir: PathBuf,
     pub source_path: PathBuf,
-    pub(crate) sandbox_root: Option<PathBuf>,
 }
 
 impl ImportContext {
@@ -40,33 +39,13 @@ impl ImportContext {
             definitions: Definitions::default(),
             import_dir,
             source_path: source.to_path_buf(),
-            sandbox_root: None,
         }
-    }
-
-    pub(crate) fn check_path(&self, path: &Path, line: usize) -> Result<()> {
-        if let Some(root) = &self.sandbox_root {
-            let canonical = path.canonicalize().map_err(|e| {
-                CompileError::at(
-                    &self.source_path,
-                    line,
-                    format!("@import: {}: {e}", path.display()),
-                )
-            })?;
-            if !canonical.starts_with(root) {
-                return Err(CompileError::at(
-                    &self.source_path,
-                    line,
-                    "@import: path is outside the package sandbox",
-                ));
-            }
-        }
-        Ok(())
     }
 }
 
 pub fn process_imports(program: &mut Program, ctx: &mut ImportContext) -> Result<()> {
     super::info::FileInfo::from_program(&ctx.source_path, program)?;
+    let has_own_root = program.body.iter().any(is_root);
     let mut new_body = Vec::new();
     for stmt in std::mem::take(&mut program.body) {
         match stmt {
@@ -161,7 +140,14 @@ pub fn process_imports(program: &mut Program, ctx: &mut ImportContext) -> Result
                         line,
                     )?;
                 } else {
+                    let start = new_body.len();
                     import_pattern(ctx, &mut new_body, pattern, line)?;
+                    // Any file can be imported, including a runnable one. The importer's
+                    // own root command wins over the imported one.
+                    if has_own_root {
+                        let imported = new_body.split_off(start);
+                        new_body.extend(imported.into_iter().filter(|stmt| !is_root(stmt)));
+                    }
                 }
             }
             Stmt::Function {
@@ -213,6 +199,11 @@ pub fn process_imports(program: &mut Program, ctx: &mut ImportContext) -> Result
     Ok(())
 }
 
+/// Whether `stmt` declares the root command, `.()`.
+fn is_root(stmt: &Stmt) -> bool {
+    matches!(stmt, Stmt::Function { name, is_command: true, .. } if name.is_empty())
+}
+
 fn is_literal_path(s: &str) -> bool {
     let re = regex::Regex::new(r"^[A-Za-z0-9_./+*?\[\]~-]+$").unwrap();
     re.is_match(s)
@@ -254,34 +245,16 @@ fn import_pattern(
         return Ok(());
     }
 
-    if paths::is_package_name(&pattern) {
-        let package = match &ctx.sandbox_root {
-            // Package builds must not depend on the installer's project or home.
-            Some(root) => [
-                ctx.import_dir.clone(),
-                root.clone(),
-                root.join("packages"),
-                root.join(".scrippo/lib"),
-            ]
-            .into_iter()
-            .flat_map(|dir| {
-                [
-                    dir.join(format!("{pattern}.scrippo")),
-                    dir.join(format!("{pattern}.bash")),
-                ]
-            })
-            .find(|path| path.is_file()),
-            None => paths::resolve_package(&pattern, &ctx.source_path),
-        };
-        if let Some(pkg) = package {
-            import_file(ctx, body, &pkg, line)?;
+    if paths::is_bare_name(&pattern) {
+        if let Some(found) = paths::resolve_import(&pattern, &ctx.source_path) {
+            import_file(ctx, body, &found, line)?;
             return Ok(());
         }
         return Err(CompileError::at(
             &ctx.source_path,
             line,
             format!(
-                "@import: package not found: {pattern} (looked in .scrippo/lib and ~/.scrippo/lib)"
+                "@import: not found: {pattern} (looked for {pattern}.scrippo in .scrippo/lib, ~/.scrippo/lib and ~/.scrippo/scripts)"
             ),
         ));
     }
@@ -358,7 +331,6 @@ fn import_glob(
     let mut matches: Vec<PathBuf> = Vec::new();
     // Simple glob: use walk of parent + filter
     let parent = pattern.parent().unwrap_or(Path::new("."));
-    ctx.check_path(parent, line)?;
     let file_pat = pattern
         .file_name()
         .map(|s| s.to_string_lossy().to_string())
@@ -416,7 +388,6 @@ fn import_file(
     path: &Path,
     line: usize,
 ) -> Result<()> {
-    ctx.check_path(path, line)?;
     let canon = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     if !ctx.imported.insert(canon.clone()) {
         return Ok(());
@@ -439,11 +410,12 @@ fn import_file(
 
     let saved_dir = ctx.import_dir.clone();
     let saved_source = ctx.source_path.clone();
-    ctx.import_dir = path.parent().unwrap_or(Path::new(".")).to_path_buf();
-    ctx.source_path = path.to_path_buf();
+    // Through a link (an installed file), relative imports resolve beside the real file.
+    ctx.import_dir = canon.parent().unwrap_or(Path::new(".")).to_path_buf();
+    ctx.source_path = canon.clone();
 
     ctx.active.insert(canon.clone());
-    let mut prog = parse::parse_file(path)?;
+    let mut prog = parse::parse_file(&canon)?;
     process_imports(&mut prog, ctx)?;
 
     ctx.active.remove(&canon);
