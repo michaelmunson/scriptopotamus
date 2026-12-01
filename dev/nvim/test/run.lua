@@ -139,6 +139,22 @@ do
   eq('short flag var', leaves[6].var, 'v')
 end
 
+do
+  local vars = analyzer.analyze({
+    'a<{go stop}>',
+    'b<const {go stop}>=go',
+    'c<ref {go stop}>=a',
+    'd<int {1 2 3}>=1',
+  }).variables
+  eq('bare literal set is str', vars.a.type.base, 'str')
+  eq('const literal set is str', { vars.b.type.base, vars.b.type.is_const }, { 'str', true })
+  eq('ref literal set keeps its text', vars.c.type.text, 'ref {go stop}')
+  eq('typed literal set keeps its kind', vars.d.type.base, 'int')
+
+  open({ 'mode<{fast slow}>' })
+  eq('bare literal set highlight', group_at(1, 'fast'), 'scrippoTypeLiteral')
+end
+
 -- ---------------------------------------------------------------- completion
 do
   local analysis = require('scrippo.analyzer').analyze({

@@ -29,6 +29,7 @@ A word that starts with `-` is an option. Any other word is a positional argumen
 | `[--loud]` | Optional bool option. Absent means `false`. |
 | `-v<str>` | Required string option. The caller writes `-v value`. |
 | `[--mode<str {a b c}>]` | Optional string option limited to those words. |
+| `mode<{a b c}>` | String argument limited to those words. Short for `<str {a b c}>`; see [literal sets](/variables#literal-sets). |
 | `--items<str>...` | Repeatable string option. Values collect into an array until the next flag. |
 | `files...` | Repeatable argument. The remaining positionals are the array. |
 | `*rest` | Everything after the fixed positionals, kept verbatim. |

@@ -52,6 +52,8 @@ pub fn parse_type(path: &Path, line: usize, raw: &str) -> Result<Type> {
 
     let kind = match kind {
         Some(k) => k,
+        // A braced literal set with no kind is a string set: `{a b}` is `str {a b}`.
+        None if literals.is_some() && raw.contains('{') => TypeKind::Str,
         None if is_const || is_ref => TypeKind::Any,
         None => {
             return Err(CompileError::at(

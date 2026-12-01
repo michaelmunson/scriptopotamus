@@ -59,6 +59,7 @@ view<ref list>=items
 * `name<type>` declares, `name<type>=v` declares and assigns, `name=v` assigns (checked against the earlier type; mismatch exits 1 at runtime)
 * `const` / `ref` come before the kind: `<const ref str>`; reassigning a const is a compile error
 * literal sets: `<str {a b c}>` or `<int {1 2 3}>`; quote words with spaces
+* `<{a b c}>` is short for `<str {a b c}>` (braces only); other kinds must be written: `<int {1 2 3}>`
 * bools are the words `true` / `false`
 
 ## Values

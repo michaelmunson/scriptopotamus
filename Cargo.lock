@@ -278,7 +278,7 @@ dependencies = [
 
 [[package]]
 name = "scriptopotamus"
-version = "1.16.1"
+version = "1.16.2"
 dependencies = [
  "anyhow",
  "clap",

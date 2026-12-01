@@ -108,7 +108,7 @@ M.KEYWORD_SNIPPETS = {
 M.TYPES = {
   int = 'Integer. Assignments are checked against `^-?[0-9]+$`. `integer` is an alias. Literals: `<int {1 2 3}>`.',
   float = 'Floating point number. Assignments are checked against `^-?[0-9]*\\.?[0-9]+$`. Arithmetic uses `bc`.',
-  str = 'String. The default type for function arguments. `string` is an alias. Literals: `<str {a b c}>`.',
+  str = 'String. The default type for function arguments. `string` is an alias. Literals: `<str {a b c}>`, or `<{a b c}>` for short.',
   bool = '`true` or `false`. The default type for function options. `boolean` is an alias.',
   list = 'Indexed array, e.g. `nums<list>=(1 2 3)`. `array` is an alias.',
   dict = 'Associative array, e.g. `ages<dict>=(a=1 b=2)`.',

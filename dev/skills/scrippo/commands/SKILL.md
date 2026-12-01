@@ -67,6 +67,7 @@ Functions and commands share one grammar; text inside `( )` may span lines and c
 | `[--loud]` | optional bool; absent = `false` |
 | `-v<str>` | required string option (`-v value`) |
 | `[--mode<str {a b c}>]` | option limited to a literal set |
+| `mode<{a b c}>` | short for `<str {a b c}>`; works on args and options |
 | `[--n<int=2>]` | option with default |
 | `--items<str>...` | repeatable option, collects into an array |
 | `files...` | repeatable arg |

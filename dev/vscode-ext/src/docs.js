@@ -103,7 +103,7 @@ const TYPES = {
   int: 'Integer. Assignments are checked against `^-?[0-9]+$`. `integer` is an alias. Literals: `<int {1 2 3}>`.',
   integer: 'Alias of `int`.',
   float: 'Floating point number. Assignments are checked against `^-?[0-9]*\\.?[0-9]+$`. Arithmetic uses `bc`.',
-  str: 'String. Quoted strings may span lines, preserving newlines and indentation; double quotes interpolate variables and single quotes preserve literal text. The default type for function arguments. `string` is an alias. Literals: `<str {a b c}>`.',
+  str: 'String. Quoted strings may span lines, preserving newlines and indentation; double quotes interpolate variables and single quotes preserve literal text. The default type for function arguments. `string` is an alias. Literals: `<str {a b c}>`, or `<{a b c}>` for short.',
   string: 'Alias of `str`.',
   bool: '`true` or `false`. The default type for function options. `boolean` is an alias.',
   boolean: 'Alias of `bool`.',

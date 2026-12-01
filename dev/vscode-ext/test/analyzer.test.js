@@ -134,6 +134,13 @@ test('unknown and malformed types', () => {
   assert.deepEqual(codes(['x<dict>=(a=1)', 'y<list>=(1 2)', 'z<const str>=HI', 'n<int {1 2 3}>=2']), []);
 });
 
+test('a braced literal set without a kind is a str set', () => {
+  assert.deepEqual(codes(['a<{x y}>', 'b<{x y}>=y', 'c<const {x y}>=x', 'f(v<{x y}> [-l<{lo hi}>])', '  -> $v $l']), []);
+  assert.deepEqual(codes(['a<{x y}>=z']), ['1:type-mismatch']);
+  assert.equal(lint(['a<{x y}>=z'])[0].message, 'a: expected str {x y}, received z');
+  assert.deepEqual(codes(['a<(x y)>']), ['1:type']);
+});
+
 test('literal assignments are type checked like the compiler does', () => {
   const [d] = lint(['my_num<int>="asd"']);
   assert.equal(d.code, 'type-mismatch');

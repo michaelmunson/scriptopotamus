@@ -679,3 +679,37 @@ fn a_command_named_set_does_not_shadow_the_builtin() {
     let out = run(".set(x)\n  -> $x\n", &["set", "ok"]);
     assert_eq!(stdout(&out), "ok\n");
 }
+
+#[test]
+fn braced_literal_set_without_a_kind_is_a_str_set() {
+    let src =
+        ".cmd(mode<{go stop}> [-l<{lo hi}>] [--words<{a b}>...])\n  -> $mode $l ${words[@]}\n";
+    let out = run(src, &["cmd", "go", "-l", "hi", "--words", "a", "b"]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(stdout(&out), "go hi a b\n");
+    for args in [
+        &["cmd", "nope"][..],
+        &["cmd", "go", "-l", "nope"],
+        &["cmd", "go", "--words", "a", "nope"],
+    ] {
+        let out = run(src, args);
+        assert!(!out.status.success(), "{args:?}");
+        assert!(stderr(&out).contains("expected str {"), "{}", stderr(&out));
+    }
+
+    // Identical output to the long form, for parameters and variables.
+    let long = |s: &str| compile_source(Path::new("t"), s).unwrap();
+    for (short, full) in [
+        (src.to_string(), src.replace("<{", "<str {")),
+        (
+            "a<{x y}>\na=x\nb<{x y}>=y\nc<const {x y}>=x\nf(v<ref {x y}>)\n  -> $v\n".to_string(),
+            "a<str {x y}>\na=x\nb<str {x y}>=y\nc<const str {x y}>=x\nf(v<ref str {x y}>)\n  -> $v\n"
+                .to_string(),
+        ),
+    ] {
+        assert_eq!(long(&short), long(&full));
+    }
+
+    // Only braces get the short form.
+    assert!(compile_source(Path::new("bad"), "m<(a b)>\n").is_err());
+}

@@ -201,6 +201,8 @@ function parseType(raw) {
   const datatype = typePart.split(/\s+/).filter(Boolean).map(canonicalType);
   const isConst = datatype.includes('const');
   const isRef = datatype.includes('ref');
+  // A braced literal set with no kind is a string set: `{a b}` is `str {a b}`.
+  if (literals && raw.includes('{') && datatype.every((w) => w === 'const' || w === 'ref')) datatype.push('str');
   const base = datatype.find((w) => w !== 'const' && w !== 'ref') || (isConst || isRef ? 'any' : '');
   const description = `${isConst ? 'const ' : ''}${isRef ? 'ref ' : ''}${base}${literalText}`.trim();
   return {

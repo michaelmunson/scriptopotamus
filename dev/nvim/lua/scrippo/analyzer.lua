@@ -88,7 +88,8 @@ end
 
 local function parse_type(text)
   local words = {}
-  for w in text:gmatch('[%w_]+') do
+  -- Words inside a literal set, and any default, are values rather than type words.
+  for w in text:match('^[^{(=]*'):gmatch('[%w_]+') do
     words[#words + 1] = w
   end
   local is_const = false
@@ -99,6 +100,10 @@ local function parse_type(text)
     elseif not base then
       base = w
     end
+  end
+  -- A braced literal set with no kind is a string set: `{a b}` is `str {a b}`.
+  if (not base or base == 'ref') and text:match('^[^(=]*{') then
+    base = 'str'
   end
   return { is_const = is_const, base = base or (is_const and 'any' or nil), text = vim.trim((text:gsub('=.*$', ''))) }
 end

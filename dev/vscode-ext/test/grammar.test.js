@@ -26,6 +26,13 @@ test('literal types', async () => {
   assert.match(await scopeOf(src, 'any'), /support\.type\.primitive/);
 });
 
+test('literal types without a kind', async () => {
+  for (const src of ['mode<{fast slow}>', 'f(mode<{fast slow}>)\n  echo']) {
+    assert.match(await scopeOf(src, 'fast'), /constant\.other\.literal/);
+    assert.match(await scopeOf(src, '{'), /punctuation\.section\.literals\.begin/);
+  }
+});
+
 test('flag aliases are one option', async () => {
   const src = 'f(\n  [-s / --style<str>]\n  [-a / --all]\n)\n  echo';
   assert.match(await scopeOf(src, '-s / --style'), /variable\.parameter\.option/);

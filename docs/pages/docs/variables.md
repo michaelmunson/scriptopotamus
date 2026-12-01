@@ -70,6 +70,14 @@ mode<str (fast slow)>
 level<int {1 2 3}>=1
 ```
 
+A set of strings may leave out `str`. `<{patch minor major}>` means the same as `<str {patch minor major}>`:
+
+```scrippo
+bump<{patch minor major}>
+```
+
+The short form works wherever a type does, including parameters, and `const` and `ref` may still come before it. It needs braces: `<(fast slow)>` is a compile error. It is always a `str` set, so other kinds must be written out, as in `<int {1 2 3}>`. Usage text and error messages show the full `str {…}` type.
+
 The set is part of the runtime check. For `str`, `any`, `list`, and `dict`, the literal set is the whole check. For `int`, `float`, and `bool`, the value must match both the kind and the set. Usage text prints the set inside the type, for example `<str {patch minor major}>`.
 
 Quote a literal that contains spaces or punctuation. The words are split the same way as the rest of the language: whitespace separates words, and quotes keep a word together.
