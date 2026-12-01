@@ -5,7 +5,7 @@
 .version()
 	.get()
 		cargo pkgid | sed -E 's/.*#([^:]+).*/\1/'
-	.bump(bump<str {patch minor major}> [message<str="Bump Version">])
+	.bump(bump<str {patch minor major}> [message<str>])
 		prt "Current Version:" -s yellow "$(version get)"
 		prt "Bump:" -s green "$bump"
 		input --confirm "Bump Version?" -v answer
@@ -15,7 +15,7 @@
 		new_version<str>="$(version get)"
 		jq -r '.version = "'"$new_version"'"' <<< $(cat ./dev/vscode-ext/package.json) > ./dev/vscode-ext/package.json.tmp
 		mv ./dev/vscode-ext/package.json.tmp ./dev/vscode-ext/package.json
-		[[ -n $message ]] || message="$new_version / $bump"
+		[[ -n $message ]] || message="$bump($new_version)"
 		git status
 		input "Commit: $message" --confirm  -v answer
 		if ! $answer
