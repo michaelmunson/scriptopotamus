@@ -1,0 +1,12 @@
+#!/usr/bin/env scrippo
+
+@define interface Icmd(
+    name<str>
+)
+    .subcmd(@inherit)
+        -> "'ello, $name!"
+
+
+@inherit Icmd
+.cmd()
+    -> "Hello, $name!"
