@@ -52,7 +52,7 @@ M.BUILTINS = {
   },
   config = {
     signature = 'config(\n  field...\n  [\n    --init<str>\n    [--force]\n    [-f / --default<str>...]\n  ]\n  [--interactive]\n  [\n    --assign<str>...\n  ]\n)',
-    description = 'Reads and writes a JSON config file with `jq`. `config key` prints a value, `config key=value ...` sets values, `--init <id|path>` selects the file (`-f key value` pairs after it set fields only when they are missing), `--interactive` edits the config through a menu, and `--assign key:VAR` stores a value in a variable. From `@import config`.',
+    description = 'Reads and writes a JSON config file with `jq`. `config key` prints a value, `config key=value ...` sets values, `--init <id|path>` selects the file (an id writes `configs/<id>.config.json` in the `.scrippo` that belongs to the script, wherever it is run from; `-f key value` pairs after it set fields only when they are missing), `--interactive` edits the config through a menu, and `--assign key:VAR` stores a value in a variable. From `@import config`.',
     snippet = 'config ${1:key}',
     flags = { '--init', '--force', '-f', '--default', '--interactive', '--assign' },
     pkg = 'config',

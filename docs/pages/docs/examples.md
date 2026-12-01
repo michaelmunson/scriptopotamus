@@ -379,7 +379,7 @@ printf 'Ada\ny\n2\n' | scrippo docs/examples/tour.scrippo io
   -> "missing: $(config nope || echo none)"
 ```
 
-`config --init tour` selects `.scrippo/configs/tour.config.json` under the current directory and `--force` resets it to `{}`. A dotted key writes a nested object, and a value that parses as JSON is stored as JSON, so `nested.key=1` stores a number. `--assign` copies keys into shell variables and must be the last thing on its line. A missing key makes `config key` exit 1, which the last line handles with `||`. Running `settings` leaves a `.scrippo` directory behind, because that is where the file lives. See [Standard library](/standard-library).
+`config --init tour` selects `.scrippo/configs/tour.config.json` beside the script, or in the project that contains it, and `--force` resets it to `{}`. A dotted key writes a nested object, and a value that parses as JSON is stored as JSON, so `nested.key=1` stores a number. `--assign` copies keys into shell variables and must be the last thing on its line. A missing key makes `config key` exit 1, which the last line handles with `||`. Running `settings` leaves a `.scrippo` directory behind, because that is where the file lives. See [Standard library](/standard-library).
 
 ### Running it as a program
 

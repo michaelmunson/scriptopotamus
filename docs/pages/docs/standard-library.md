@@ -174,7 +174,7 @@ Reads and writes a JSON config file.
 
 | Call | Effect |
 | --- | --- |
-| `config --init myscript` | Selects `.scrippo/configs/myscript.config.json`, creating it as `{}` when it does not exist. The file is found in the nearest project `.scrippo` directory, or created under the current directory. |
+| `config --init myscript` | Selects `myscript.config.json` in the script's [`configs` directory](#where-an-id-is-stored), creating it as `{}` when it does not exist. |
 | `config --init ~/.myscript/config.json` | Selects that file. A value ending in `.json` is a path; anything else is an id of letters, digits, `_`, `-` and `.`. |
 | `config --init myscript --force` | Resets an existing file to `{}`. |
 | `config --init myscript -f ai.enabled false -f ai.provider claude` | Selects the file, then sets each `-f` field and value pair that is not already in the file. |
@@ -182,6 +182,21 @@ Reads and writes a JSON config file.
 | `config hello` | Prints the value of `hello`. Strings print as they are, other values as JSON. Exits 1 when the key is missing or null. |
 | `config hello=world foo=bar` | Sets any number of values in one write. |
 | `config --assign hello:HELLO foo:FOO` | Sets the variable `HELLO` to the value of `hello`, and `FOO` to the value of `foo`. A missing key sets an empty string. |
+
+### Where an id is stored
+
+The location of the script decides where the file goes. The directory you run it from makes no difference.
+
+| The script is | `config --init myscript` uses |
+| --- | --- |
+| global: installed with `scrippolib --global`, or inside `~/.scrippo` (or `SCRIPPO_HOME`) | `~/.scrippo/configs/myscript.config.json` |
+| installed locally with `scrippolib`, or inside a project's `.scrippo` | that project's `.scrippo/configs/myscript.config.json` |
+| any other file in a project | `.scrippo/configs/myscript.config.json` in the nearest `.scrippo` directory at or above the script |
+| outside any project | `.scrippo/configs/myscript.config.json` next to the script |
+
+A compiled Bash script follows the same rules from where the compiled file is. A script piped into `bash` has no file, so the current directory takes its place. When an imported package calls `config`, the script being run decides, not the package.
+
+A path ending in `.json` is used as written, so a relative path starts at the current directory.
 
 `--init` leaves the chosen file in effect for every later `config` call in the script, so it is usually written once near the top. Without it, `config` stops with an error. `--init` does nothing to an existing file unless `--force` is given, and stops if that file is not valid JSON.
 

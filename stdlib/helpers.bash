@@ -193,8 +193,38 @@ function _scrippo_select_plain {
   _scrippo_reply=${_scrippo_picks[0]:-}
 }
 
+# The .scrippo directory belonging to the running script. It depends on where the
+# script is, never on the directory the script is run from.
+function _scrippo_config_home {
+  local src=${_SCRIPPO_FILE:-${BASH_SOURCE[0]-}} global=${SCRIPPO_HOME:-$HOME/.scrippo}
+  local dir=$PWD start
+  # A script piped into bash has no file, so the current directory stands in.
+  if [[ -f $src ]]; then
+    dir=$(CDPATH='' cd -- "$(dirname -- "$src")" && pwd) || return 1
+  fi
+  # Installed by scrippolib: the owner is the directory holding the store.
+  if [[ $dir/ == */.scrippolib/* ]]; then
+    printf '%s\n' "${dir%%/.scrippolib/*}"
+    return
+  fi
+  start=$dir
+  while [[ $dir != / ]]; do
+    if [[ ${dir##*/} == .scrippo || $dir -ef $global ]]; then
+      printf '%s\n' "$dir"
+      return
+    fi
+    [[ $dir == "$HOME" ]] && break
+    if [[ -d $dir/.scrippo ]]; then
+      printf '%s\n' "$dir/.scrippo"
+      return
+    fi
+    dir=$(dirname "$dir")
+  done
+  printf '%s\n' "$start/.scrippo"
+}
+
 function _scrippo_config_path {
-  local id=$1 dir=$PWD
+  local id=$1 owner
   case $id in
     "~/"*) id=$HOME/${id#"~/"} ;;
   esac
@@ -206,14 +236,8 @@ function _scrippo_config_path {
     echo "config: invalid config id '$id' (use letters, digits, '_', '-', '.', or a path ending in .json)" >&2
     return 1
   fi
-  while [[ $dir != / && $dir != "$HOME" ]]; do
-    if [[ -d $dir/.scrippo ]]; then
-      printf '%s\n' "$dir/.scrippo/configs/$id.config.json"
-      return
-    fi
-    dir=$(dirname "$dir")
-  done
-  printf '%s\n' "$PWD/.scrippo/configs/$id.config.json"
+  owner=$(_scrippo_config_home) || return 1
+  printf '%s\n' "$owner/configs/$id.config.json"
 }
 
 # Print the value at a dotted key. Strings print raw, everything else as JSON.

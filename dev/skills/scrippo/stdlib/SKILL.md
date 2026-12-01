@@ -96,7 +96,7 @@ JSON config via `jq`. `@import config` (not in `scrippo/*`).
 
 | Call | Effect |
 |------|--------|
-| `config --init myscript` | select `.scrippo/configs/myscript.config.json` (nearest project `.scrippo`, else created under cwd); creates `{}` if missing |
+| `config --init myscript` | select `configs/myscript.config.json` in the `.scrippo` that owns the **script** (never based on cwd): global script → `~/.scrippo` (or `SCRIPPO_HOME`); local install or project file → that project's `.scrippo`; no project → `.scrippo/` next to the script. Creates `{}` if missing |
 | `config --init ~/.myscript/config.json` | select that file (value ending `.json` is a path; otherwise an id of letters, digits, `_ - .`) |
 | `config --init myscript --force` | reset an existing file to `{}` |
 | `config --init myscript -f ai.enabled false -f ai.provider claude` | after selecting, set each `-f` field/value pair that is not already in the file (long form `--default`) |

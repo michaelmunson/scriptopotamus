@@ -565,6 +565,93 @@ fn config_module_reads_and_writes_json_config() {
 }
 
 #[test]
+fn config_id_file_lives_with_the_script_not_the_current_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let home = root.join("home");
+    let custom_global = root.join("custom-global");
+    let elsewhere = root.join("elsewhere");
+    // Run from inside an unrelated project, which must be ignored.
+    std::fs::create_dir_all(elsewhere.join(".scrippo")).unwrap();
+
+    let build = |script: &Path, id: &str| {
+        let source = format!("@import config\nconfig --init {id}\n");
+        let bash = compile_source(Path::new("features.scrippo"), &source).unwrap();
+        std::fs::create_dir_all(script.parent().unwrap()).unwrap();
+        std::fs::write(script, bash).unwrap();
+    };
+    // The way scrippolib installs: the real file in the owner's store, plus a link.
+    let install = |owner: &Path, public: &Path, id: &str| {
+        let stored = owner.join(format!(
+            ".scrippolib/scripts/{id}/content/source/scripts/{id}/{id}"
+        ));
+        build(&stored, id);
+        // A `.scrippo` shipped inside the source must not capture the config.
+        std::fs::create_dir_all(stored.parent().unwrap().join(".scrippo")).unwrap();
+        std::fs::create_dir_all(public).unwrap();
+        let link = public.join(id);
+        std::os::unix::fs::symlink(&stored, &link).unwrap();
+        [link, stored]
+    };
+    let check = |script: &Path, id: &str, owner: &Path, global: Option<&Path>| {
+        let mut command = Command::new("bash");
+        command
+            .arg(script)
+            .current_dir(&elsewhere)
+            .env("HOME", &home)
+            .env_remove("SCRIPPO_HOME")
+            .env_remove("_SCRIPPO_FILE");
+        if let Some(global) = global {
+            command.env("SCRIPPO_HOME", global);
+        }
+        let out = command.output().unwrap();
+        assert!(out.status.success(), "{}", stderr(&out));
+        let file = owner.join(format!("configs/{id}.config.json"));
+        assert!(file.is_file(), "{} not created", file.display());
+        std::fs::remove_file(file).unwrap();
+    };
+
+    let global = home.join(".scrippo");
+    for script in install(&global, &global.join("scripts"), "installed") {
+        check(&script, "installed", &global, None);
+    }
+    let project = root.join("project");
+    let local = project.join(".scrippo");
+    for script in install(&local, &project.join("tools"), "local") {
+        check(&script, "local", &local, None);
+    }
+    for (script, id) in [
+        (global.join("scripts/authored"), "authored"),
+        (custom_global.join("scripts/custom"), "custom"),
+        (local.join("commands"), "commands"),
+        (project.join("deep/er/nested"), "nested"),
+    ] {
+        build(&script, id);
+    }
+    check(&global.join("scripts/authored"), "authored", &global, None);
+    check(
+        &custom_global.join("scripts/custom"),
+        "custom",
+        &custom_global,
+        Some(&custom_global),
+    );
+    check(&local.join("commands"), "commands", &local, None);
+    check(&project.join("deep/er/nested"), "nested", &local, None);
+
+    // Outside any project, the file goes next to the script.
+    let loose = root.join("loose");
+    build(&loose.join("plain"), "plain");
+    check(&loose.join("plain"), "plain", &loose.join(".scrippo"), None);
+    build(&home.join("bin/tool"), "tool");
+    check(&home.join("bin/tool"), "tool", &home.join("bin/.scrippo"), None);
+
+    assert_eq!(
+        std::fs::read_dir(elsewhere.join(".scrippo")).unwrap().count(),
+        0
+    );
+}
+
+#[test]
 fn config_rejects_mixed_and_unselected_use() {
     let out = run("@import config\nconfig a=1\n", &[]);
     assert!(!out.status.success());
