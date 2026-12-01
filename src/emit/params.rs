@@ -135,6 +135,7 @@ pub fn emit_function_params(em: &mut Emitter, fn_label: &str, params: &[Param]) 
                     let def = leaf.default.as_deref().unwrap_or("false");
                     em.emit_line(&format!("local {}={def}", leaf.name));
                 } else if let Some(d) = &leaf.default {
+                    let d = default_word(&leaf.ty, d);
                     em.emit_line(&format!("local {}={d}", leaf.name));
                 } else {
                     em.emit_line(&format!("local {}=", leaf.name));
@@ -236,6 +237,25 @@ pub fn emit_function_params(em: &mut Emitter, fn_label: &str, params: &[Param]) 
     Ok(())
 }
 
+/// Quote a literal default such as `two words` so bash keeps it as one value.
+/// Other defaults, and any the shell is meant to expand, are written as is.
+fn default_word(ty: &Type, default: &str) -> String {
+    let literal = ty
+        .literals
+        .iter()
+        .flatten()
+        .any(|l| l.trim_matches('"') == default);
+    let expands = default.starts_with('~') || default.contains(['$', '`', '\\', '"', '\'']);
+    let plain = default
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || "_./:,+=@%-".contains(c));
+    if literal && !expands && !plain {
+        format!("'{default}'")
+    } else {
+        default.to_string()
+    }
+}
+
 fn emit_option(em: &mut Emitter, fn_label: &str, leaf: &Leaf) {
     let pattern = leaf.flags.join("|");
     em.emit_line(&format!("{pattern})"));
@@ -318,6 +338,7 @@ fn emit_assign_args(
             ));
             position += 1;
         } else if let Some(d) = &leaf.default {
+            let d = default_word(&leaf.ty, d);
             em.emit_line(&format!(
                 "local {}=${{_scrippo_args[{position}]:-{d}}}",
                 leaf.name

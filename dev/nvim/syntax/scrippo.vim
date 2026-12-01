@@ -78,6 +78,15 @@ syn region scrippoParams matchgroup=scrippoDelimiter start=/(/ end=/)/ contained
 syn match scrippoCommandDef /^\s*\zs\.\%(\h[[:alnum:]_-]*\)\=\ze(/ nextgroup=scrippoParams
 syn match scrippoFunctionDef /^\s*\zs\%(\%(if\|elif\|else\|for\|while\|case\)\%(\w\|-\)\@!\)\@!\h[[:alnum:]_-]*\ze(/ nextgroup=scrippoParams
 
+" ---------------------------------------------------------------- definitions
+syn match scrippoDefine /^\s*\zs@define\%(\w\)\@!/ nextgroup=scrippoDefineInterface,scrippoDefineType skipwhite
+syn match scrippoDefineInterface /interface\%(\w\|-\)\@!/ contained nextgroup=scrippoInterfaceName skipwhite
+syn match scrippoDefineType /type\%(\w\|-\)\@!/ contained nextgroup=scrippoTypeDefName skipwhite
+syn match scrippoInterfaceName /\h[[:alnum:]_-]*\ze(/ contained nextgroup=scrippoParams
+syn match scrippoTypeDefName /\h\w*\ze\s*</ contained nextgroup=scrippoTypeAnn skipwhite
+syn match scrippoImplements /^\s*\zs@inherit\ze\s\+\h/ nextgroup=scrippoImplementsName skipwhite
+syn match scrippoImplementsName /\h[[:alnum:]_-]*/ contained
+
 " ---------------------------------------------------------------- declarations
 syn match scrippoTypedVar /^\s*\zs\h\w*\ze<[^>]*>\s*\%(=\|$\|#\)/ nextgroup=scrippoTypeAnn
 syn match scrippoAssignment /^\s*\zs\h\w*\ze=/ nextgroup=scrippoAssignOp
@@ -157,6 +166,14 @@ hi def link scrippoParamExclusive Operator
 hi def link scrippoParamAlias Operator
 hi def link scrippoParamOptional Delimiter
 hi def link scrippoParamMacro Macro
+
+hi def link scrippoDefine Macro
+hi def link scrippoDefineInterface Keyword
+hi def link scrippoDefineType Keyword
+hi def link scrippoInterfaceName Type
+hi def link scrippoTypeDefName Type
+hi def link scrippoImplements Macro
+hi def link scrippoImplementsName Type
 
 hi def link scrippoCommandDef Function
 hi def link scrippoFunctionDef Function

@@ -27,6 +27,7 @@ const sidebars = {
         'parameters',
         'usage',
         'inherit',
+        'define',
         'macros',
         'hooks',
         'imports',

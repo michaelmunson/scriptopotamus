@@ -86,7 +86,13 @@ local function function_items(analysis)
   local items = {}
   local defined = {}
   for _, def in ipairs(analysis.defs) do
-    if def.name ~= '' and (def.kind == 'function' or not def.parent) then
+    local callable
+    if def.kind == 'function' then
+      callable = not def.template or def.implemented
+    else
+      callable = def.kind == 'command' and not def.parent
+    end
+    if def.name ~= '' and callable and not defined[def.name] then
       defined[def.name] = true
       items[#items + 1] = callable_item(def)
     end
@@ -183,7 +189,7 @@ local function option_ref_items(analysis, row)
   return items
 end
 
-local function type_items(previous_words)
+local function type_items(previous_words, types)
   local has_const = false
   for _, w in ipairs(previous_words) do
     if w ~= 'const' then
@@ -200,7 +206,48 @@ local function type_items(previous_words)
   for _, name in ipairs(names) do
     items[#items + 1] = { label = name, kind = 'type', doc = data.TYPES[name] }
   end
+  local defined = vim.tbl_keys(types)
+  table.sort(defined)
+  for _, name in ipairs(defined) do
+    local type_def = types[name]
+    items[#items + 1] = {
+      label = name,
+      kind = 'type',
+      detail = '<' .. type_def.text .. '>',
+      doc = 'Type defined on line ' .. type_def.line,
+    }
+  end
   return items
+end
+
+local function definition_completion(analysis, prefix, row)
+  local typed = prefix:match('^%s*@inherit%s+([%w_-]*)$')
+  if typed then
+    local names = vim.tbl_keys(analysis.interfaces)
+    table.sort(names)
+    local items = {}
+    for _, name in ipairs(names) do
+      local def = analysis.interfaces[name]
+      -- The interface being written cannot apply itself.
+      if row < def.line or row > def.last then
+        local item = callable_item(def)
+        item.doc = codeblock(def.header) .. '\n\nInterface defined on line ' .. def.line
+        items[#items + 1] = item
+      end
+    end
+    return { start = #prefix - #typed, items = items }
+  end
+  typed = prefix:match('^%s*@define%s+([%a]*)$')
+  if not typed then
+    return nil
+  end
+  return {
+    start = #prefix - #typed,
+    items = {
+      { label = 'type', kind = 'keyword', snippet = 'type ${1:name}<${2:str}>' },
+      { label = 'interface', kind = 'keyword', snippet = 'interface ${1:name}(${2:params})\n\t$0' },
+    },
+  }
 end
 
 local function flag_items_for(def, used)
@@ -453,12 +500,13 @@ local function in_header(analysis, lines, row, col)
   return false
 end
 
-local function type_completion(prefix, header)
+local function type_completion(prefix, header, types)
   local before, inside = prefix:match('^(.*[%w_])<([^<>]*)$')
   if not before then
     return nil
   end
   local is_declaration = before:match('^%s*[%a_][%w_]*$') ~= nil
+    or before:match('^%s*@define%s+type%s+[%a_][%w_]*$') ~= nil
   if not (is_declaration or header) or inside:find('[={(]') then
     return nil
   end
@@ -470,7 +518,7 @@ local function type_completion(prefix, header)
   if not inside:match('%s$') and #words > 0 then
     current = table.remove(words)
   end
-  return { start = #prefix - #current, items = type_items(words) }
+  return { start = #prefix - #current, items = type_items(words, types) }
 end
 
 local function command_completion(analysis, prefix, masked)
@@ -569,6 +617,11 @@ function M.complete(lines, row, col, opts)
     return { start = #prefix - #variable_typed, items = variable_items(analysis, row) }
   end
 
+  local definition = definition_completion(analysis, prefix, row)
+  if definition then
+    return definition
+  end
+
   local imported = import_completion(prefix, opts.import_dir)
   if imported or open_quote == '"' then
     return imported
@@ -576,9 +629,9 @@ function M.complete(lines, row, col, opts)
 
   local header = in_header(analysis, lines, row, col)
   if header then
-    return type_completion(prefix, true)
+    return type_completion(prefix, true, analysis.types)
   end
-  return type_completion(prefix, false)
+  return type_completion(prefix, false, analysis.types)
     or command_completion(analysis, prefix, masked)
 end
 
@@ -593,6 +646,7 @@ local KIND_LABELS = {
   flag = 'flag',
   type = 'type',
   module = 'module',
+  interface = 'interface',
 }
 
 local function sort_items(items)

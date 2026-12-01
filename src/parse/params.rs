@@ -246,6 +246,10 @@ fn parse_leaf(path: &Path, line: usize, token: &str, optional_context: bool) -> 
         } else {
             ty
         };
+        // Bool options are never checked, so their defaults are left alone.
+        if ty.kind != TypeKind::Bool && !repeat {
+            check_literal_default(path, line, &flags[0], &ty, default.as_deref())?;
+        }
         Ok(Param::Opt {
             name: var_name,
             flags,
@@ -260,6 +264,9 @@ fn parse_leaf(path: &Path, line: usize, token: &str, optional_context: bool) -> 
         } else {
             ty
         };
+        if !repeat {
+            check_literal_default(path, line, &name, &ty, default.as_deref())?;
+        }
         Ok(Param::Arg {
             name,
             ty,
@@ -268,6 +275,37 @@ fn parse_leaf(path: &Path, line: usize, token: &str, optional_context: bool) -> 
             repeat,
         })
     }
+}
+
+/// A default outside the literal set would only fail once a caller omitted the
+/// value, so reject it now. An empty default means no value, a `ref` default is
+/// a variable name, and a default the shell expands is checked at runtime.
+pub(crate) fn check_literal_default(
+    path: &Path,
+    line: usize,
+    name: &str,
+    ty: &Type,
+    default: Option<&str>,
+) -> Result<()> {
+    let (Some(literals), Some(default)) = (&ty.literals, default) else {
+        return Ok(());
+    };
+    if ty.is_ref
+        || default.is_empty()
+        || default.starts_with('~')
+        || default.contains(['$', '`', '\\', '"', '\''])
+        || literals.iter().any(|l| l.trim_matches('"') == default)
+    {
+        return Ok(());
+    }
+    Err(CompileError::at(
+        path,
+        line,
+        format!(
+            "default '{default}' for '{name}' is not in {}",
+            ty.description()
+        ),
+    ))
 }
 
 fn parse_name_type_default(
@@ -314,7 +352,7 @@ fn parse_name_type_default(
     Ok((name, ty, default))
 }
 
-fn split_type_default(s: &str) -> Option<(&str, &str)> {
+pub(super) fn split_type_default(s: &str) -> Option<(&str, &str)> {
     // Find = outside braces
     let mut depth = 0i32;
     for (i, c) in s.char_indices() {
@@ -328,7 +366,7 @@ fn split_type_default(s: &str) -> Option<(&str, &str)> {
     None
 }
 
-fn unquote(s: &str) -> String {
+pub(crate) fn unquote(s: &str) -> String {
     let s = s.trim();
     if (s.starts_with('"') && s.ends_with('"')) || (s.starts_with('\'') && s.ends_with('\'')) {
         s[1..s.len() - 1].to_string()

@@ -22,7 +22,7 @@ Files are detected by the `.scrippo` / `.scriptopotamus` extension, or by a `scr
 
 `syntax/scrippo.vim` highlights the whole language: `#` and `#?` comments, strings, `$var` / `${var}` / `$--opt`
 references, `$( )` substitutions, typed declarations, command / function headers and their parameters,
-built-in macros such as `@import ... --as`, `if` / `for` / `while` / `case`, and `->`.
+built-in macros such as `@import ... --as` and `@define`, `if` / `for` / `while` / `case`, and `->`.
 It links to the standard highlight groups, so it follows your colorscheme.
 
 ## Autocomplete
@@ -33,9 +33,11 @@ Completion is context aware and understands the buffer you are editing:
 | --- | --- |
 | statement start | functions, top-level commands, std functions you imported, keywords |
 | `@` | built-in macros |
+| `@define ` | `type`, `interface` |
+| `@inherit ` | interfaces defined in this file |
 | `$` / `${` | parameters and variables in scope |
 | `$--` | options of the enclosing command or function |
-| `name<` / `param<` | `const`, `int`, `float`, `str`, `bool`, `list`, `dict`, `any` |
+| `name<` / `param<` | `const`, `int`, `float`, `str`, `bool`, `list`, `dict`, `any`, and types defined in this file |
 | `@import ` | `scrippo/*` and the other built-in modules, project / global packages, local `.scrippo` files |
 | `@import x --` / `--as ` | `--as`, `.command` / function scope |
 | `cmd <tab>` | nested sub-commands |

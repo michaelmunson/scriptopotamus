@@ -1,6 +1,6 @@
 use super::expr::{Condition, Value};
 use super::param::Param;
-use super::types::Type;
+use super::types::{Reference, Type};
 
 pub type Block = Vec<Stmt>;
 
@@ -49,6 +49,13 @@ pub enum Stmt {
         params: Vec<Param>,
         body: Block,
         line: usize,
+        /// The interface named by an `@inherit` line above the definition.
+        implements: Option<Reference>,
+    },
+    /// `@define`: a compile-time name, removed during expansion.
+    Define {
+        definition: Definition,
+        line: usize,
     },
     MacroCall {
         name: String,
@@ -66,6 +73,21 @@ pub enum Stmt {
     Bash {
         raw: String,
         line: usize,
+    },
+}
+
+#[derive(Debug, Clone)]
+pub enum Definition {
+    Type {
+        name: String,
+        ty: Type,
+        /// As written, so quotes survive for variable assignments.
+        default: Option<String>,
+    },
+    Interface {
+        name: String,
+        /// Always a `Stmt::Function`.
+        function: Box<Stmt>,
     },
 }
 

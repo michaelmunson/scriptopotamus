@@ -4,9 +4,11 @@ mod types;
 
 use crate::ast::*;
 use crate::error::{CompileError, Result};
-use params::parse_params_v2;
+pub(crate) use params::{check_literal_default, unquote};
+use params::{parse_params_v2, split_type_default};
 use source::Source;
 use std::path::Path;
+pub(crate) use types::parse_value;
 use types::*;
 
 pub fn parse_file(path: &Path) -> Result<Program> {
@@ -70,6 +72,16 @@ fn parse_statement(src: &mut Source) -> Result<Stmt> {
             return Err(src.error("@info must be at the top of the file"));
         }
         return parse_info(src, &text);
+    }
+
+    // Before inline controls: a default may contain a semicolon.
+    if let Some(rest) = text.strip_prefix("@define")
+        && (rest.is_empty() || rest.starts_with(char::is_whitespace))
+    {
+        if src.indent != 0 {
+            return Err(src.error("@define is only allowed at the top level of a file"));
+        }
+        return parse_define(src, rest.trim_start());
     }
 
     // A collection or quoted string continues until its closing delimiter.
@@ -654,6 +666,11 @@ fn parse_macro(src: &mut Source, text: &str) -> Result<Stmt> {
         let words = caps.get(5).map(|m| split_words(m.as_str())).unwrap_or_default();
         return parse_hook(src, line, indent, words);
     }
+    if name == "inherit" {
+        let words = caps.get(5).or_else(|| caps.get(3));
+        let words = words.map(|m| split_words(m.as_str())).unwrap_or_default();
+        return parse_implementation(src, line, indent, words);
+    }
     src.next();
     if name != "import" && src.peek()? && src.indent > indent {
         return Err(CompileError::at(
@@ -670,6 +687,103 @@ fn parse_macro(src: &mut Source, text: &str) -> Result<Stmt> {
         Vec::new()
     };
     Ok(Stmt::MacroCall { name, args, line })
+}
+
+const BUILTIN_TYPE_WORDS: [&str; 13] = [
+    "str", "string", "int", "integer", "float", "bool", "boolean", "list", "array", "dict", "any",
+    "const", "ref",
+];
+
+fn parse_define(src: &mut Source, rest: &str) -> Result<Stmt> {
+    let line = src.line_number();
+    let path = src.path.clone();
+    let fail = |message: String| CompileError::at(&path, line, message);
+    let (form, rest) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
+    let rest = rest.trim_start();
+    match form {
+        "type" => {
+            let text = match find_comment(rest) {
+                Some(i) => rest[..i].trim_end(),
+                None => rest,
+            };
+            let re =
+                regex::Regex::new(r"^([A-Za-z_][A-Za-z0-9_]*)\s*<(.*)>(?:\s*=\s*(.*))?$").unwrap();
+            let caps = re.captures(text).ok_or_else(|| {
+                fail("@define type: expected 'name<type>', such as 'color<{red green}>'".into())
+            })?;
+            let name = caps[1].to_string();
+            if BUILTIN_TYPE_WORDS.contains(&name.as_str()) {
+                return Err(fail(format!(
+                    "@define type: cannot redefine the built-in '{name}'"
+                )));
+            }
+            let (spec, inner) = match split_type_default(&caps[2]) {
+                Some((spec, default)) => (spec, Some(default)),
+                None => (caps.get(2).unwrap().as_str(), None),
+            };
+            let outer = caps.get(3).map(|m| m.as_str());
+            if inner.is_some() && outer.is_some() {
+                return Err(fail(format!("@define type {name}: two defaults")));
+            }
+            let ty = parse_type(&path, line, spec)?;
+            let default = inner.or(outer).map(|d| d.trim().to_string());
+            src.next();
+            Ok(Stmt::Define {
+                definition: Definition::Type { name, ty, default },
+                line,
+            })
+        }
+        "interface" => {
+            let re = regex::Regex::new(r"^([A-Za-z_][A-Za-z0-9_-]*)\(").unwrap();
+            let name = re.captures(rest).map(|c| c[1].to_string()).ok_or_else(|| {
+                fail("@define interface: expected 'name(...)', without a leading '.'".into())
+            })?;
+            // The rest of the definition has the shape of a function.
+            src.text = rest.to_string();
+            let function = Box::new(parse_function(src)?);
+            Ok(Stmt::Define {
+                definition: Definition::Interface { name, function },
+                line,
+            })
+        }
+        _ => Err(fail(
+            "@define: expected 'type name<...>' or 'interface name(...)'".into(),
+        )),
+    }
+}
+
+/// `@inherit name` on its own line makes the definition below it implement an interface.
+fn parse_implementation(
+    src: &mut Source,
+    line: usize,
+    indent: i32,
+    words: Vec<String>,
+) -> Result<Stmt> {
+    let path = src.path.clone();
+    let fail = |message: String| CompileError::at(&path, line, message);
+    let end = words.iter().position(|w| w.starts_with('#'));
+    let [name] = &words[..end.unwrap_or(words.len())] else {
+        return Err(fail("@inherit: expected one interface name".into()));
+    };
+    let comments = src.usage_comments();
+    src.next();
+    let expected = format!("@inherit {name}: expected a function or command on the next line");
+    if !(src.peek()? && src.indent == indent && looks_like_function(&src.text)) {
+        return Err(fail(expected));
+    }
+    let mut stmt = parse_function(src)?;
+    if let Stmt::Function {
+        docs, implements, ..
+    } = &mut stmt
+    {
+        docs.splice(0..0, comments.into_iter().map(|c| (String::new(), c)));
+        *implements = Some(Reference {
+            name: name.clone(),
+            path: path.clone(),
+            line,
+        });
+    }
+    Ok(stmt)
 }
 
 /// Hook variables available to each hook, in the order the hook passes them.
@@ -885,6 +999,7 @@ fn parse_function(src: &mut Source) -> Result<Stmt> {
         params,
         body,
         line,
+        implements: None,
     })
 }
 
@@ -934,6 +1049,18 @@ fn try_declaration(line: usize, path: &Path, text: &str) -> Result<Option<Stmt>>
     let re = regex::Regex::new(r"^([A-Za-z_][A-Za-z0-9_]*)<([^>]*)>$").unwrap();
     if let Some(caps) = re.captures(text) {
         let name = caps[1].to_string();
+        // `name<{a b}=a>` means `name<{a b}>=a`, and so does a custom type.
+        if let Some((spec, default)) = split_type_default(&caps[2]) {
+            let ty = parse_type(path, line, spec);
+            if spec.contains(['{', '(']) || ty.as_ref().is_ok_and(|ty| ty.custom.is_some()) {
+                return Ok(Some(Stmt::Assignment {
+                    name,
+                    ty: Some(ty?),
+                    value: parse_value(default.trim()),
+                    line,
+                }));
+            }
+        }
         let ty = parse_type(path, line, &caps[2])?;
         return Ok(Some(Stmt::Declaration { name, ty, line }));
     }

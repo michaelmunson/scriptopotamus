@@ -60,7 +60,23 @@ view<ref list>=items
 * `const` / `ref` come before the kind: `<const ref str>`; reassigning a const is a compile error
 * literal sets: `<str {a b c}>` or `<int {1 2 3}>`; quote words with spaces
 * `<{a b c}>` is short for `<str {a b c}>` (braces only); other kinds must be written: `<int {1 2 3}>`
+* a literal type may hold its default: `mode<{a b}="a">` is the same as `mode<{a b}>="a"`; nothing else may follow the set
 * bools are the words `true` / `false`
+
+### Custom types
+
+```scrippo
+@define type opts<{go stop}=stop>   # default optional; `<{go stop}>=stop` also works
+@define type port<int>
+
+next<opts>                          # assigned stop
+other<opts=go>
+```
+
+* top level only; visible anywhere in the program, including through imports (`--as` does not scope them); duplicate names and redefining a built-in type are errors
+* the type's default applies where a use gives none (not on repeatable or `ref` uses); a default at the use wins
+* a type may build on another; only one of them may give the literal set; `const` / `ref` may be added; never combine with a built-in kind (`<str opts>`)
+* installed packages are compiled bash and export no definitions; import the `.scrippo` source
 
 ## Values
 

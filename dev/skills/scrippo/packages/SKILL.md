@@ -47,6 +47,7 @@ Reference: [docs/pages/docs](../../../../docs/pages/docs/) (`imports.md`, `packa
 * `--as .name` makes a command scope (imported `.()` becomes its body); `--as name` makes a function scope
 * may appear at top level or inside a function/command; each file is included once per scope; cycles are skipped
 * macros are built into the compiler; scrippo cannot define its own, so use a function to reuse code
+* imports carry [`@define`](../../../../docs/pages/docs/define.md) types and interfaces, but only from `.scrippo` source: a package installed by `scrippolib` is compiled `.bash` and exports none
 
 ## Creating things
 

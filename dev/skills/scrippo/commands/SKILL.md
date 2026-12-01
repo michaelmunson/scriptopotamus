@@ -3,14 +3,15 @@ name: scrippo-commands
 description: >-
   Writing Scriptopotamus command-line interfaces: `.command()` trees, the root
   command, parameter grammar (args, options, defaults, repeats, groups, exclusive
-  sets, ref, *rest), `#?` usage docs, @usage, @inherit, and @hook exec/exit. Use
+  sets, ref, *rest), `#?` usage docs, @usage, @inherit, @define interface, and
+  @hook exec/exit. Use
   when a .scrippo script or .scrippo/commands.scrippo takes arguments or
   subcommands.
 ---
 
 # Scrippo commands and parameters
 
-A command is a function whose name starts with `.`; the dot is not typed by the user. Reference: [docs/pages/docs](../../../../docs/pages/docs/) (`commands.md`, `parameters.md`, `usage.md`, `inherit.md`, `hooks.md`). General syntax is in [syntax](../syntax/SKILL.md).
+A command is a function whose name starts with `.`; the dot is not typed by the user. Reference: [docs/pages/docs](../../../../docs/pages/docs/) (`commands.md`, `parameters.md`, `usage.md`, `inherit.md`, `define.md`, `hooks.md`). General syntax is in [syntax](../syntax/SKILL.md).
 
 ## Commands
 
@@ -68,6 +69,7 @@ Functions and commands share one grammar; text inside `( )` may span lines and c
 | `-v<str>` | required string option (`-v value`) |
 | `[--mode<str {a b c}>]` | option limited to a literal set |
 | `mode<{a b c}>` | short for `<str {a b c}>`; works on args and options |
+| `mode<{a b c}="a">` | literal default; one outside the set is a compile error (not checked if empty, shell-expanded, `ref`, or repeatable) |
 | `[--n<int=2>]` | option with default |
 | `--items<str>...` | repeatable option, collects into an array |
 | `files...` | repeatable arg |
@@ -122,6 +124,29 @@ Copies the parent's parameter list into a nested command; extra parameters may b
 ```
 
 `@inherit` is a built-in macro. You cannot define macros; use a function to reuse code.
+
+## Interfaces
+
+`@define interface name(params)` plus an optional indented body; `@inherit name` on its own line above a function or command applies it. `#?` may sit above or below that line.
+
+```scrippo
+@define interface thing(name<str> --age<int>)
+  .speak([--loud])
+    -> "..."
+
+@inherit thing
+.dog(--breed<str>)        # accepts name, --age, --breed
+  .speak()                # still accepts --loud
+    if $loud
+      -> "BARK"
+```
+
+* parameters add up, interface first; redeclaring one is an error
+* nested functions/commands merge by name (and command vs function), recursively; ones only in the interface are added as is
+* any statement of your own replaces **all** the interface's statements; nested definitions and hooks do not count; hooks from both run, interface first
+* a nested command still gets none of its parent's parameters; use `(@inherit)`
+* one `@inherit` line per definition; interface members may apply other interfaces, but never themselves
+* `@define` is top level only; the name is written without a leading `.`; for custom types see [syntax](../syntax/SKILL.md)
 
 ## Hooks
 

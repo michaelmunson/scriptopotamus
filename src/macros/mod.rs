@@ -1,3 +1,4 @@
+mod define;
 mod expand;
 mod import;
 pub mod info;

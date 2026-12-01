@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TypeKind {
     Str,
@@ -9,12 +11,22 @@ pub enum TypeKind {
     Any,
 }
 
+/// A use of a name introduced by `@define`, kept with its location for errors.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reference {
+    pub name: String,
+    pub path: PathBuf,
+    pub line: usize,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Type {
     pub kind: TypeKind,
     pub is_const: bool,
     pub is_ref: bool,
     pub literals: Option<Vec<String>>,
+    /// A `@define type` name that is not resolved yet. Until then `kind` is `Any`.
+    pub custom: Option<Reference>,
 }
 
 impl Type {
@@ -24,6 +36,7 @@ impl Type {
             is_const: false,
             is_ref: false,
             literals: None,
+            custom: None,
         }
     }
 

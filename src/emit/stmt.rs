@@ -116,8 +116,16 @@ pub fn emit_stmt(em: &mut Emitter, stmt: &Stmt) -> Result<()> {
             body,
             line,
             docs,
+            ..
         } => {
             emit_function(em, name, *is_command, params, body, *line, None, docs)?;
+        }
+        Stmt::Define { line, .. } => {
+            return Err(CompileError::new(
+                "<input>",
+                *line,
+                "@define is only allowed at the top level of a file",
+            ));
         }
         Stmt::MacroCall { name, args, line } if name == "usage" => {
             let mut code = "1";

@@ -30,9 +30,13 @@ fn expand_with_context(
     mut ctx: ImportContext,
 ) -> Result<ExpandResult> {
     process_imports(&mut program, &mut ctx)?;
+    ctx.definitions.check_types()?;
+    ctx.definitions.apply_interfaces(&mut program.body)?;
 
     program.body = expand_body(&program.body)?;
     inherit_params(path, &mut program.body, None)?;
+    // After both kinds of `@inherit`, so copied parameters are resolved too.
+    ctx.definitions.resolve_types(&mut program.body)?;
 
     Ok(ExpandResult {
         program,
@@ -63,6 +67,8 @@ fn expand_body(body: &[Stmt]) -> Result<Block> {
                     "@import remaining after import pass".to_string()
                 } else if name == "hook" {
                     "@hook must be written on its own line followed by an indented body".to_string()
+                } else if name == "define" || name == "inherit" {
+                    format!("@{name} must be written on its own line")
                 } else {
                     format!("unknown macro '@{name}'")
                 };
@@ -140,6 +146,7 @@ fn expand_body(body: &[Stmt]) -> Result<Block> {
                 params,
                 body,
                 line,
+                implements,
             } => {
                 out.push(Stmt::Function {
                     name: name.clone(),
@@ -148,6 +155,7 @@ fn expand_body(body: &[Stmt]) -> Result<Block> {
                     params: params.clone(),
                     body: expand_body(body)?,
                     line: *line,
+                    implements: implements.clone(),
                 });
             }
             other => out.push(other.clone()),

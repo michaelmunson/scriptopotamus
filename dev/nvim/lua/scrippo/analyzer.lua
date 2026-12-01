@@ -150,12 +150,90 @@ local function collect_header(lines, start, rest)
   end
 end
 
+--- Apply `@define interface` members to the definitions that `@inherit` them:
+--- parameters add up, and nested definitions merge by name.
+local function apply_interfaces(result)
+  for _, def in ipairs(result.defs) do
+    def.members = {}
+    def.template = def.kind == 'interface' or (def.parent and def.parent.template) or false
+    if def.parent then
+      table.insert(def.parent.members, def)
+    end
+  end
+
+  local resolve
+  resolve = function(def)
+    -- false while in progress, so an interface that includes itself stops.
+    if def.resolved ~= nil then
+      return
+    end
+    def.resolved = false
+    local bases = {}
+    local interface = def.implements and result.interfaces[def.implements]
+    if interface and interface.resolved ~= false then
+      resolve(interface)
+      bases[#bases + 1] = interface
+    end
+    vim.list_extend(bases, def.overrides or {})
+    if #bases > 0 then
+      local leaves = {}
+      for _, base in ipairs(bases) do
+        vim.list_extend(leaves, base.leaves)
+      end
+      def.leaves = vim.list_extend(leaves, def.leaves)
+    end
+
+    local own = vim.list_slice(def.members)
+    local inherited = {}
+    for _, base in ipairs(bases) do
+      for _, member in ipairs(base.members) do
+        local overridden = false
+        for _, child in ipairs(own) do
+          if child.name == member.name and child.kind == member.kind then
+            child.overrides = child.overrides or {}
+            table.insert(child.overrides, member)
+            overridden = true
+            break
+          end
+        end
+        if not overridden then
+          inherited[#inherited + 1] = member
+        end
+      end
+    end
+    for _, child in ipairs(own) do
+      resolve(child)
+    end
+    vim.list_extend(def.members, inherited)
+    def.resolved = true
+  end
+
+  for _, def in ipairs(result.defs) do
+    if not def.parent then
+      resolve(def)
+    end
+  end
+
+  -- A function written in an interface exists once something implements it.
+  for _, def in ipairs(result.defs) do
+    if not def.template then
+      for _, member in ipairs(def.members) do
+        if member.kind == 'function' then
+          member.implemented = true
+        end
+      end
+    end
+  end
+end
+
 --- Scan buffer lines (1-based rows). Returns the analysis table.
 function M.analyze(lines)
   local result = {
     imports = {},
     defs = {},
     variables = {},
+    types = {},
+    interfaces = {},
   }
 
   local function add_var(name, line, typ)
@@ -163,6 +241,9 @@ function M.analyze(lines)
       result.variables[name] = { name = name, line = line, type = typ }
     end
   end
+
+  -- Set by an `@inherit name` line for the definition below it.
+  local implements
 
   local i = 1
   while i <= #lines do
@@ -174,8 +255,29 @@ function M.analyze(lines)
       name = ''
     end
     local macro_ws, macro_name, macro_rest = code:match('^([ \t]*)@([%a_][%w_]*)(%(.*)$')
+    local interface_ws, interface_name = code:match('^([ \t]*)@define%s+interface%s+([%a_][%w_-]*)%(')
+    local type_name, type_spec = code:match('^%s*@define%s+type%s+([%a_][%w_]*)%s*<(.*)>')
+    local applied = code:match('^%s*@inherit%s+([%a_][%w_-]*)%s*$')
 
-    if macro_name then
+    if applied then
+      implements = applied
+    elseif type_name then
+      result.types[type_name] = { name = type_name, line = i, text = type_spec }
+    elseif interface_name then
+      local inner, close = collect_header(lines, i, line:sub(line:find('(', 1, true)))
+      local def = {
+        name = interface_name,
+        kind = 'interface',
+        line = i,
+        close = close,
+        indent = #interface_ws,
+        leaves = M.parse_params(inner),
+        header = ('@define interface ' .. interface_name .. '(' .. vim.trim(inner) .. ')'),
+      }
+      table.insert(result.defs, def)
+      result.interfaces[interface_name] = def
+      i = close
+    elseif macro_name then
       local _, close = collect_header(lines, i, line:sub(#macro_ws + #macro_name + 2))
       i = close
     elseif ws and not (dot == '' and KEYWORDS[name]) then
@@ -188,7 +290,9 @@ function M.analyze(lines)
         indent = #ws,
         leaves = M.parse_params(inner),
         header = (dot .. name .. '(' .. vim.trim(inner) .. ')'),
+        implements = implements,
       }
+      implements = nil
       table.insert(result.defs, def)
       i = close
     else
@@ -238,6 +342,8 @@ function M.analyze(lines)
     stack[#stack + 1] = def
   end
 
+  apply_interfaces(result)
+
   return result
 end
 
@@ -275,12 +381,7 @@ function M.resolve_command_path(analysis, words)
     end
     node = found
     depth = depth + 1
-    siblings = {}
-    for _, def in ipairs(analysis.defs) do
-      if def.parent == node and def.kind == 'command' and def.name ~= '' then
-        siblings[#siblings + 1] = def
-      end
-    end
+    siblings = M.children(analysis, node)
   end
   if node then
     return node, depth
@@ -290,8 +391,8 @@ end
 
 function M.children(analysis, node)
   local out = {}
-  for _, def in ipairs(analysis.defs) do
-    if def.parent == node and def.kind == 'command' and def.name ~= '' then
+  for _, def in ipairs(node.members) do
+    if def.kind == 'command' and def.name ~= '' then
       out[#out + 1] = def
     end
   end

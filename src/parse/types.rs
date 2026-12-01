@@ -1,4 +1,4 @@
-use crate::ast::{Type, TypeKind};
+use crate::ast::{Reference, Type, TypeKind};
 use crate::error::{CompileError, Result};
 use std::path::Path;
 
@@ -8,12 +8,14 @@ pub fn parse_type(path: &Path, line: usize, raw: &str) -> Result<Type> {
         return Err(CompileError::at(path, line, "empty type"));
     }
 
+    let mut after_set = "";
     let (base_part, literals) = if let Some(start) = raw.find('{') {
         let end = raw.rfind('}').ok_or_else(|| {
             CompileError::at(path, line, format!("unclosed '{{' in type '{raw}'"))
         })?;
         let inside = &raw[start + 1..end];
         let lits: Vec<String> = split_words(inside);
+        after_set = raw[end + 1..].trim();
         (raw[..start].trim(), Some(lits))
     } else if let Some(start) = raw.find('(') {
         let end = raw
@@ -21,14 +23,23 @@ pub fn parse_type(path: &Path, line: usize, raw: &str) -> Result<Type> {
             .ok_or_else(|| CompileError::at(path, line, format!("unclosed '(' in type '{raw}'")))?;
         let inside = &raw[start + 1..end];
         let lits: Vec<String> = split_words(inside);
+        after_set = raw[end + 1..].trim();
         (raw[..start].trim(), Some(lits))
     } else {
         (raw, None)
     };
+    if !after_set.is_empty() {
+        return Err(CompileError::at(
+            path,
+            line,
+            format!("unexpected '{after_set}' after the literal set in '{raw}'"),
+        ));
+    }
 
     let mut is_const = false;
     let mut is_ref = false;
     let mut kind = None;
+    let mut custom = None;
     for word in base_part.split_whitespace() {
         match word {
             "const" => is_const = true,
@@ -40,6 +51,14 @@ pub fn parse_type(path: &Path, line: usize, raw: &str) -> Result<Type> {
             "list" | "array" => kind = Some(TypeKind::List),
             "dict" => kind = Some(TypeKind::Dict),
             "any" => kind = Some(TypeKind::Any),
+            // Possibly a `@define type` name; expansion rejects it if nothing defines it.
+            other if is_name(other) && custom.is_none() => {
+                custom = Some(Reference {
+                    name: other.to_string(),
+                    path: path.to_path_buf(),
+                    line,
+                });
+            }
             other => {
                 return Err(CompileError::at(
                     path,
@@ -50,8 +69,22 @@ pub fn parse_type(path: &Path, line: usize, raw: &str) -> Result<Type> {
         }
     }
 
+    if let Some(reference) = &custom
+        && kind.is_some()
+    {
+        return Err(CompileError::at(
+            path,
+            line,
+            format!(
+                "unknown type '{}': a custom type cannot be combined with a built-in type",
+                reference.name
+            ),
+        ));
+    }
+
     let kind = match kind {
         Some(k) => k,
+        None if custom.is_some() => TypeKind::Any,
         // A braced literal set with no kind is a string set: `{a b}` is `str {a b}`.
         None if literals.is_some() && raw.contains('{') => TypeKind::Str,
         None if is_const || is_ref => TypeKind::Any,
@@ -69,7 +102,13 @@ pub fn parse_type(path: &Path, line: usize, raw: &str) -> Result<Type> {
         is_const,
         is_ref,
         literals,
+        custom,
     })
+}
+
+fn is_name(word: &str) -> bool {
+    word.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+        && word.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
 pub fn split_words(input: &str) -> Vec<String> {

@@ -21,7 +21,7 @@ Read the one(s) that match the task. Each is self-contained; load more than one 
 | Skill | Read it when… |
 |-------|---------------|
 | [syntax](syntax/SKILL.md) | writing any script body: variables and types, lists/dicts, math, `->`, `if`/`for`/`while`/`case`, functions, raw bash |
-| [commands](commands/SKILL.md) | the script takes arguments or subcommands: `.cmd()` trees, `.()` root, parameter grammar, `#?` usage, `@usage`, `@inherit`, `@hook exec`/`exit` |
+| [commands](commands/SKILL.md) | the script takes arguments or subcommands: `.cmd()` trees, `.()` root, parameter grammar, `#?` usage, `@usage`, `@inherit`, `@define interface`, `@hook exec`/`exit` |
 | [stdlib](stdlib/SKILL.md) | printing styled output, prompting, failing with `throw`, `list`/`dict`/`str` helpers, `here`, `config` (JSON) |
 | [packages](packages/SKILL.md) | `@import` rules, `.scrippo/lib` layout, `@info`, `scrippolib` (new/install/update), install hooks, publishing, registries |
 | [tooling](tooling/SKILL.md) | compiling and checking (`-c`, `--noexec`), debugging errors, `scrippo --configure`, autoload/aliases, shell hook, env vars |
@@ -74,7 +74,7 @@ scrippolib new package mylib           # start a package (needs scrippolib init)
 
 * inside a body use the bare option name (`$select`, `$dry_run`); `--dry-run` becomes `dry_run`
 * `-> $a + $b` is math only with spaces around the operator; it needs `bc`
-* macros are built into the compiler (`@import @info @usage @inherit @hook`); users cannot define their own, so reuse code with a function
+* macros are built into the compiler (`@import @info @define @usage @inherit @hook`); users cannot define their own. Reuse code with a function, and reuse types or command shapes with `@define`
 * a package cannot contain `.()`; root commands belong in scripts
 * unscoped `@import` of a script pastes its top-level statements into the importer
 * `scrippo` runs and compiles; `scrippolib` creates and manages packages and scripts

@@ -1,4 +1,4 @@
-use crate::ast::{Program, Stmt};
+use crate::ast::{Definition, Program, Stmt};
 use crate::error::{CompileError, Result};
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -152,6 +152,10 @@ impl FileInfo {
                     | Stmt::Hook { body, .. }
                     | Stmt::For { body, .. }
                     | Stmt::While { body, .. } => check_nested(path, body)?,
+                    Stmt::Define {
+                        definition: Definition::Interface { function, .. },
+                        ..
+                    } => check_nested(path, std::slice::from_ref(function))?,
                     Stmt::If {
                         branches,
                         else_body,

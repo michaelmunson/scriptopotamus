@@ -713,3 +713,319 @@ fn braced_literal_set_without_a_kind_is_a_str_set() {
     // Only braces get the short form.
     assert!(compile_source(Path::new("bad"), "m<(a b)>\n").is_err());
 }
+
+#[test]
+fn literal_types_accept_a_default_inside_the_type() {
+    let out = run("v<{lit1 lit2}=\"lit1\">\n-> $v\n", &[]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(stdout(&out), "lit1\n");
+
+    // Identical output to the form with the default outside the type.
+    let long = |s: &str| compile_source(Path::new("t"), s).unwrap();
+    for (inside, outside) in [
+        ("v<{a b}=a>\n", "v<{a b}>=a\n"),
+        ("v<const str {a b}=\"b\">\n", "v<const str {a b}>=\"b\"\n"),
+        ("v<int {1 2}=2>\n", "v<int {1 2}>=2\n"),
+        ("v<str (a b)=a>\n", "v<str (a b)>=a\n"),
+    ] {
+        assert_eq!(long(inside), long(outside), "{inside}");
+    }
+
+    for bad in ["v<{a b} junk>\n", "v<{a b}=a>=b\n", "v<(a b)=a>\n"] {
+        assert!(compile_source(Path::new("bad"), bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn literal_parameter_defaults_must_be_in_the_set() {
+    for bad in [
+        ".c(v<{a b}=z>)\n  -> $v\n",
+        ".c(v<{a b}>=z)\n  -> $v\n",
+        ".c([--m<{a b}=\"z\">])\n  -> $m\n",
+        "f([-s / --sel<int {1 2}=3>])\n  -> $sel\n",
+    ] {
+        let error = compile_source(Path::new("bad"), bad).unwrap_err();
+        assert!(error.to_string().contains("is not in"), "{bad}: {error}");
+    }
+
+    // Defaults the compiler cannot judge, or that never fail, still compile.
+    for ok in [
+        ".c([--m<{a b}=$D>])\n  -> $m\n",
+        ".c([--m<{a b}=\"\">])\n  -> $m\n",
+        ".c(r<ref {a b}=name>)\n  -> $r\n",
+        ".c([--m<{a b}=z>...])\n  -> ${m[@]}\n",
+    ] {
+        assert!(compile_source(Path::new("ok"), ok).is_ok(), "{ok}");
+    }
+}
+
+#[test]
+fn literal_defaults_with_spaces_stay_one_value() {
+    let src = ".c([--m<{\"two words\" x}=\"two words\">] v<{\"a;b\" x}=\"a;b\">)\n  -> \"$m|$v\"\n";
+    let out = run(src, &["c"]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(stdout(&out), "two words|a;b\n");
+}
+
+#[test]
+fn defined_types_work_for_parameters_and_variables() {
+    let src = "@define type opts<{go stop}>\n.mycmd(choice<opts>)\n  -> $choice\n";
+    assert_eq!(stdout(&run(src, &["mycmd", "go"])), "go\n");
+    for (args, message) in [
+        (&["mycmd", "nope"][..], "expected str {go stop}"),
+        (&["mycmd"], "<choice> is required"),
+    ] {
+        let out = run(src, args);
+        assert!(!out.status.success(), "{args:?}");
+        assert!(stderr(&out).contains(message), "{}", stderr(&out));
+    }
+
+    // The definition's default applies wherever the use does not give one.
+    // Order does not matter, and one type may build on another.
+    let src = ".mycmd(choice<opts> [--mode<opts=go>] [--n<twice>])\n  x<opts>\n  y<opts=go>\n  z<opts>=go\n  -> $choice $mode $n $x $y $z\n@define type twice<num=7>\n@define type num<int {7 8}>\n@define type opts<{go stop}=stop>  # a comment\n";
+    let out = run(src, &["mycmd"]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(stdout(&out), "stop go 7 stop go go\n");
+    let out = run(src, &["mycmd", "go", "--mode", "stop", "--n", "8"]);
+    assert_eq!(stdout(&out), "go stop 8 stop go go\n");
+
+    let compiled = |s: &str| compile_source(Path::new("t"), s).unwrap();
+    assert_eq!(
+        compiled("@define type s<{a b}=\"b\">\nv<const s>\n-> $v\n"),
+        compiled("v<const str {a b}>=\"b\"\n-> $v\n")
+    );
+    assert_eq!(
+        compiled("@define type t<{\"two words\" x}>=\"two words\"\n.c([--m<t>])\n  -> \"$m\"\n"),
+        compiled(".c([--m<{\"two words\" x}=\"two words\">])\n  -> \"$m\"\n")
+    );
+}
+
+#[test]
+fn bad_type_definitions_and_uses_are_rejected() {
+    for (source, message) in [
+        (".c(x<nope>)\n  -> $x\n", "unknown type 'nope'"),
+        ("v<nope>=1\n", "unknown type 'nope'"),
+        (
+            "@define type a<b>\n@define type b<a>\n",
+            "in terms of itself",
+        ),
+        ("@define type a<{x y}=z>\n", "default 'z' for 'a' is not in"),
+        (
+            "@define type a<{x y}>\n.c(v<a=z>)\n  -> $v\n",
+            "default 'z' for 'v' is not in",
+        ),
+        (
+            "@define type a<{x y}>\n.c(v<a {q}>)\n  -> $v\n",
+            "already has a literal set",
+        ),
+        (
+            "@define type a<int>\n.c(v<str a>)\n  -> $v\n",
+            "cannot be combined",
+        ),
+        ("@define type str<int>\n", "cannot redefine"),
+        (
+            "@define type a<int>\n@define type a<str>\n",
+            "already defined",
+        ),
+        ("@define type a<{x y}=x>=y\n", "two defaults"),
+        ("@define thing\n", "expected 'type name<...>'"),
+        ("@define interface .x()\n", "without a leading '.'"),
+        (".c()\n  @define type a<int>\n  -> a\n", "top level"),
+        ("if true; @define type a<int>\n", "on its own line"),
+    ] {
+        let error = compile_source(Path::new("bad"), source).unwrap_err();
+        assert!(error.to_string().contains(message), "{source}: {error}");
+    }
+}
+
+const THING: &str = r#"@define interface thing(
+  name<str>
+  --age<int>
+  --nationality<str>
+)
+    .speak([--loud])
+        -> "..."
+
+@inherit thing # trailing comments are allowed
+.person()
+    .think()
+        -> "hmmm"
+
+@inherit thing
+.dog(--breed<str>)
+    .speak()
+        if $loud
+            -> "BARK"
+"#;
+
+#[test]
+fn commands_implement_an_interface() {
+    for (args, expected) in [
+        (&["dog", "speak", "--loud"][..], "BARK\n"),
+        (&["dog", "speak"], ""),
+        (&["person", "speak"], "...\n"),
+        (&["person", "think"], "hmmm\n"),
+        (
+            &["person", "mike", "--age", "26", "--nationality", "italy"],
+            "",
+        ),
+        (
+            &[
+                "dog",
+                "rex",
+                "--age",
+                "5",
+                "--nationality",
+                "german",
+                "--breed",
+                "german shepard",
+            ],
+            "",
+        ),
+    ] {
+        let out = run(THING, args);
+        assert!(out.status.success(), "{args:?}: {}", stderr(&out));
+        assert_eq!(stdout(&out), expected, "{args:?}");
+    }
+    for (args, message) in [
+        (&["person", "mike"][..], "--age is required"),
+        (
+            &["dog", "rex", "--age", "5", "--nationality", "german"],
+            "--breed is required",
+        ),
+        (
+            &["person", "mike", "--age", "x", "--nationality", "italy"],
+            "expected int",
+        ),
+    ] {
+        let out = run(THING, args);
+        assert!(!out.status.success(), "{args:?}");
+        assert!(stderr(&out).contains(message), "{}", stderr(&out));
+    }
+}
+
+#[test]
+fn interface_members_merge_with_the_implementation() {
+    let src = r#"@define type level<int {1 2}=2>
+#? from the interface
+@define interface base(name=anon)
+  greeting()
+    -> hello
+  @hook exec
+    -> base-hook
+  -> "$(greeting) $name"
+  .speak([--n<level>])
+    -> "n=$n"
+  .sit()
+    -> sits
+
+@inherit base
+.plain()
+
+#? my own text
+@inherit base
+.custom([--x])
+  @hook exec
+    -> own-hook
+  -> "custom $name $x"
+  .speak()
+    -> "custom n=$n"
+
+@inherit base
+.helper()
+  greeting()
+    -> howdy
+
+@define interface wrap()
+  @inherit base
+  .inner()
+
+@inherit wrap
+.outer()
+"#;
+    for (args, expected) in [
+        // Nothing overridden: the interface's statements, helpers and hooks apply.
+        (&["plain", "bob"][..], "base-hook\nhello bob\n"),
+        // Own statements replace the interface's; hooks from both run.
+        (
+            &["custom", "z", "--x"],
+            "base-hook\nown-hook\ncustom z true\n",
+        ),
+        // An override keeps the interface's parameters.
+        (
+            &["custom", "speak", "--n", "1"],
+            "base-hook\nown-hook\ncustom n=1\n",
+        ),
+        (&["custom", "sit"], "base-hook\nown-hook\nsits\n"),
+        // A replaced helper is the one the interface's statements call.
+        (&["helper", "bob"], "base-hook\nhowdy bob\n"),
+        (&["outer", "inner", "speak"], "base-hook\nn=2\n"),
+    ] {
+        let out = run(src, args);
+        assert!(out.status.success(), "{args:?}: {}", stderr(&out));
+        assert_eq!(stdout(&out), expected, "{args:?}");
+    }
+
+    // A plain function may implement an interface too.
+    let function = "@define interface named(name)\n  hi()\n    -> hi\n@inherit named\nshout(punct)\n  -> \"$name$punct\"\n.use()\n  shout bob \"!\"\n";
+    assert_eq!(stdout(&run(function, &["use"])), "bob!\n");
+
+    let docs = "#? from the interface\n@define interface base()\n@inherit base\n.plain()\n#? my own text\n@inherit base\n.custom()\n";
+    let help = stdout(&run(docs, &["--help"]));
+    assert_eq!(help.matches("from the interface").count(), 1, "{help}");
+    assert!(help.contains("my own text"), "{help}");
+}
+
+#[test]
+fn bad_interface_uses_are_rejected() {
+    for (source, message) in [
+        ("@inherit nope\n.c()\n  -> a\n", "unknown interface 'nope'"),
+        ("@inherit nope\n-> a\n", "expected a function or command"),
+        ("@inherit\n.c()\n  -> a\n", "expected one interface name"),
+        (
+            "@define interface i(n)\n@inherit i\n.c(n<int>)\n  -> a\n",
+            "'n' is already declared",
+        ),
+        (
+            "@define interface i()\n  @inherit i\n  .x()\n    -> a\n@inherit i\n.c()\n",
+            "includes itself",
+        ),
+        (
+            "@define interface i()\n@define interface i()\n",
+            "already defined",
+        ),
+    ] {
+        let error = compile_source(Path::new("bad"), source).unwrap_err();
+        assert!(error.to_string().contains(message), "{source}: {error}");
+    }
+}
+
+#[test]
+fn definitions_reach_importers_and_completion() {
+    let dir = tempfile::tempdir().unwrap();
+    let write = |name: &str, text: &str| std::fs::write(dir.path().join(name), text).unwrap();
+    write("types.scrippo", "@define type color<{red green}=green>\n");
+    write(
+        "shapes.scrippo",
+        "@import types.scrippo\n@define interface paints()\n  .paint([--c<color>])\n    -> $c\n",
+    );
+    // The same file by two routes and in a scope is still one definition.
+    write(
+        "main.scrippo",
+        "@import shapes.scrippo\n@import ./types.scrippo --as .extra\n.pick(c<color>)\n  -> $c\n@inherit paints\n.wall()\n",
+    );
+    let main = dir.path().join("main.scrippo");
+    let bash = compile_file(&main).unwrap();
+    assert_eq!(stdout(&run_bash(&bash, &["wall", "paint"])), "green\n");
+    assert_eq!(stdout(&run_bash(&bash, &["pick"])), "green\n");
+
+    let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    assert!(
+        completion_candidates_from_file(&main, &words(&["wall", ""]))
+            .contains(&"paint".to_string())
+    );
+    assert_eq!(
+        completion_candidates_from_file(&main, &words(&["pick", ""])),
+        words(&["green", "red"])
+    );
+}

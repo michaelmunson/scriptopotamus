@@ -32,6 +32,8 @@ const SYMBOL_KIND = {
   constant: vscode.SymbolKind.Constant,
   arg: vscode.SymbolKind.Variable,
   opt: vscode.SymbolKind.Property,
+  interface: vscode.SymbolKind.Interface,
+  type: vscode.SymbolKind.TypeParameter,
 };
 
 const COMPLETION_KIND = {
@@ -45,6 +47,7 @@ const COMPLETION_KIND = {
   flag: vscode.CompletionItemKind.Property,
   type: vscode.CompletionItemKind.TypeParameter,
   module: vscode.CompletionItemKind.Module,
+  interface: vscode.CompletionItemKind.Interface,
 };
 
 function toRange(r) {
@@ -283,6 +286,13 @@ function activate(context) {
     if (word === '->') return md.appendMarkdown(docs.KEYWORDS['->']);
     if (docs.TYPES[word] && insideTypeAnnotation(doc, pos)) return md.appendMarkdown(`**${word}**: ${docs.TYPES[word]}`);
 
+    const type = insideTypeAnnotation(doc, pos) && analysis.typeDefs.get(word);
+    if (type) {
+      const value = type.default === null ? '' : `=${type.default}`;
+      md.appendCodeblock(`@define type ${word}<${type.datatype.description}${value}>`, LANGUAGE_ID);
+      return md.appendMarkdown(`Type defined on line ${type.line + 1}`);
+    }
+
     const param = findParam(analysis.functionChainAt(pos.line), word);
     if (param) {
       const { fn, leaf } = param;
@@ -294,6 +304,11 @@ function activate(context) {
     }
 
     const bare = word.replace(/^\$/, '');
+    const iface = /^\s*@inherit[ \t]/.test(doc.lineAt(pos.line).text) && analysis.interfaces.get(word);
+    if (iface) {
+      md.appendCodeblock(iface.header, LANGUAGE_ID);
+      return md.appendMarkdown(`Interface defined on line ${iface.line + 1}`);
+    }
     if (!word.startsWith('$')) {
       const fn = analysis.findFunction(bare);
       if (fn) {
@@ -332,9 +347,14 @@ function activate(context) {
       const found = wordAt(doc, pos);
       if (!found) return null;
       const analysis = analysisFor(doc);
+      const type = insideTypeAnnotation(doc, pos) && analysis.typeDefs.get(found.word);
+      if (type) return new vscode.Location(doc.uri, toRange(type.nameRange));
       const param = findParam(analysis.functionChainAt(pos.line), found.word);
       if (param) return new vscode.Location(doc.uri, tokenRange(param.leaf.token));
       const bare = found.word.replace(/^\$/, '');
+      const text = doc.lineAt(pos.line).text;
+      const iface = /^\s*@inherit[ \t]/.test(text) && analysis.interfaces.get(bare);
+      if (iface) return new vscode.Location(doc.uri, toRange(iface.nameRange));
       const fn = !found.word.startsWith('$') && analysis.findFunction(bare);
       if (fn) return new vscode.Location(doc.uri, toRange(fn.nameRange));
       const variable = analysis.variables.get(bare);

@@ -10,6 +10,9 @@
     { "match": "(--as)\\s+([A-Za-z_][A-Za-z0-9_-]*)", "captures": { "1": { "name": "keyword.control.import.scriptopotamus" }, "2": { "name": "entity.name.function.scriptopotamus" } } },
     { "match": "(?<=\\s)--as\\b", "name": "keyword.control.import.scriptopotamus" },
     { "include": "#comment" },
+    { "include": "#define-interface" },
+    { "include": "#define-type" },
+    { "include": "#implementation" },
     { "include": "#command-definition" },
     { "include": "#info" },
     { "include": "#function-definition" },
@@ -91,6 +94,48 @@
           "name": "variable.parameter.option.scriptopotamus"
         }
       ]
+    },
+    "define-interface": {
+      "name": "meta.interface.scriptopotamus",
+      "begin": "^\\s*(@)(define)\\s+(interface)\\s+([A-Za-z_][A-Za-z0-9_-]*)(\\()",
+      "beginCaptures": {
+        "1": { "name": "entity.name.function.macro.scriptopotamus punctuation.definition.macro.scriptopotamus" },
+        "2": { "name": "entity.name.function.macro.scriptopotamus" },
+        "3": { "name": "storage.type.interface.scriptopotamus" },
+        "4": { "name": "entity.name.type.interface.scriptopotamus" },
+        "5": { "name": "punctuation.definition.parameters.begin.scriptopotamus" }
+      },
+      "end": "\\)",
+      "endCaptures": {
+        "0": { "name": "punctuation.definition.parameters.end.scriptopotamus" }
+      },
+      "contentName": "meta.function.parameters.scriptopotamus",
+      "patterns": [{ "include": "#parameters" }]
+    },
+    "define-type": {
+      "name": "meta.type.definition.scriptopotamus",
+      "begin": "^\\s*(@)(define)\\s+(type)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+      "beginCaptures": {
+        "1": { "name": "entity.name.function.macro.scriptopotamus punctuation.definition.macro.scriptopotamus" },
+        "2": { "name": "entity.name.function.macro.scriptopotamus" },
+        "3": { "name": "storage.type.scriptopotamus" },
+        "4": { "name": "entity.name.type.scriptopotamus" }
+      },
+      "end": "$",
+      "patterns": [
+        { "include": "#comment" },
+        { "include": "#type-annotation" },
+        { "match": "=", "name": "keyword.operator.assignment.scriptopotamus" },
+        { "include": "#expression" }
+      ]
+    },
+    "implementation": {
+      "match": "^\\s*(@)(inherit)[ \\t]+([A-Za-z_][A-Za-z0-9_-]*)",
+      "captures": {
+        "1": { "name": "entity.name.function.macro.scriptopotamus punctuation.definition.macro.scriptopotamus" },
+        "2": { "name": "entity.name.function.macro.scriptopotamus" },
+        "3": { "name": "entity.name.type.interface.scriptopotamus" }
+      }
     },
     "function-definition": {
       "name": "meta.function.scriptopotamus",

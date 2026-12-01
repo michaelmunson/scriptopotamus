@@ -1,3 +1,4 @@
+use super::define::Definitions;
 use crate::ast::*;
 use crate::error::{CompileError, Result};
 use crate::parse;
@@ -14,6 +15,7 @@ pub struct ImportContext {
     pub imported: BTreeSet<PathBuf>,
     active: BTreeSet<PathBuf>,
     pub prelude_bash: Vec<String>,
+    pub(crate) definitions: Definitions,
     pub import_dir: PathBuf,
     pub source_path: PathBuf,
     pub(crate) sandbox_root: Option<PathBuf>,
@@ -35,6 +37,7 @@ impl ImportContext {
             active: imported.clone(),
             imported,
             prelude_bash: Vec::new(),
+            definitions: Definitions::default(),
             import_dir,
             source_path: source.to_path_buf(),
             sandbox_root: None,
@@ -153,6 +156,7 @@ pub fn process_imports(program: &mut Program, ctx: &mut ImportContext) -> Result
                             params,
                             body,
                             line,
+                            implements: None,
                         },
                         line,
                     )?;
@@ -167,6 +171,7 @@ pub fn process_imports(program: &mut Program, ctx: &mut ImportContext) -> Result
                 params,
                 body,
                 line,
+                implements,
             } => {
                 let mut nested = Program { body };
                 process_imports(&mut nested, ctx)?;
@@ -177,7 +182,29 @@ pub fn process_imports(program: &mut Program, ctx: &mut ImportContext) -> Result
                     params,
                     body: nested.body,
                     line,
+                    implements,
                 });
+            }
+            Stmt::Define {
+                mut definition,
+                line,
+            } => {
+                if let Definition::Interface { function, .. } = &mut definition {
+                    // An interface is a template: imports in its body resolve from this
+                    // file, and do not count as imported elsewhere.
+                    let mut template = Program {
+                        body: vec![(**function).clone()],
+                    };
+                    let saved = ctx.imported.clone();
+                    ctx.imported = ctx.active.clone();
+                    let result = process_imports(&mut template, ctx);
+                    ctx.imported = saved;
+                    result?;
+                    if let Some(processed) = template.body.pop() {
+                        **function = processed;
+                    }
+                }
+                ctx.definitions.add(&ctx.source_path, line, definition)?;
             }
             other => new_body.push(other),
         }

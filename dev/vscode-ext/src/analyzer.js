@@ -31,6 +31,9 @@ const RE = {
   typedAssignment: new RegExp(`^(${NAME})(<([^>]*)>)\\s*=\\s*(.*)$`, 'd'),
   assignment: new RegExp(`^(${NAME})=(.*)$`, 'd'),
   macro: /^@([A-Za-z_][A-Za-z0-9_]*)(?:\(([^)]*)\))?(\s+.*)?$/,
+  define: /^@define(?=\s|$)/,
+  defineType: /^@define\s+type\s+([A-Za-z_]\w*)\s*<(.*)>(?:\s*=\s*(.*))?$/d,
+  defineInterface: /^@define\s+interface\s+([A-Za-z_][A-Za-z0-9_-]*)(?=\()/d,
   literals: /^([^({]*)[({](.*)[)}]$/,
   list: /^\((.*)\)$/s,
   math: /^[^"'()]+\s[-+*/%]\s[^"'()]+$/,
@@ -216,6 +219,25 @@ function parseType(raw) {
   };
 }
 
+/** The `@define type` name a type refers to, if that is all it names besides const and ref. */
+function customName(info) {
+  const named = info.datatype.filter((w) => w !== 'const' && w !== 'ref');
+  return named.length === 1 && !TYPE_WORDS.has(named[0]) && /^[A-Za-z_]\w*$/.test(named[0]) ? named[0] : null;
+}
+
+/** Copies of an interface's parameters. Their problems are reported on the interface. */
+function inheritedParams(params) {
+  return params.map((p) => {
+    if (p.kind === 'group') return { ...p, params: inheritedParams(p.params) };
+    if (p.kind === 'exclusive') return { ...p, options: inheritedParams(p.options) };
+    return { ...p, inherited: true };
+  });
+}
+
+function isDefinition(node) {
+  return node.kind === 'function' || node.kind === 'command' || node.kind === 'interface';
+}
+
 function classifyValue(raw) {
   const m = RE.list.exec(raw);
   if (m) {
@@ -239,7 +261,8 @@ function hasTypeTest(info) {
 }
 
 function accepts(value, info) {
-  if (info.literals) return info.literals.includes(value);
+  // Like the compiler, compare against each literal without its double quotes.
+  if (info.literals) return info.literals.some((literal) => literal.replace(/^"+|"+$/g, '') === value);
   const pattern = PATTERNS[info.base];
   return !pattern || pattern.test(value);
 }
@@ -274,6 +297,10 @@ class Analyzer {
     this.types = new Map();
     this.definedFunctions = new Map();
     this.callSegments = [];
+    this.typeDefs = new Map();
+    this.interfaces = new Map();
+    // The analyzer reads one file, so with an import an unknown name may be defined there.
+    this.hasImports = this.lines.some((line) => /^@import(?=\s|$)/.test(line.text));
   }
 
   run() {
@@ -281,6 +308,7 @@ class Analyzer {
     this.imports = this.body
       .filter((node) => node.kind === 'macro-call' && node.name === 'import')
       .map((node) => node.args);
+    this.collectDefinitions(this.body);
     this.collectFunctions(this.body, []);
     this.checkWhitespace();
     this.check(this.body, { fnChain: [], inBlock: false });
@@ -353,6 +381,21 @@ class Analyzer {
     if (RE.function.test(t)) return this.parseFunction();
     if ((m = RE.declaration.exec(t))) {
       this.idx++;
+      // `name<{a b}=a>` means `name<{a b}>=a`.
+      const inside = splitTypeDefault(m[3]);
+      if (inside && (/[{(]/.test(inside[0]) || customName(parseType(inside[0])))) {
+        return {
+          kind: 'assignment',
+          line: i,
+          name: m[1],
+          nameRange: span(i, line.indent, line.indent + m[1].length),
+          datatype: parseType(inside[0]),
+          typeRange: span(i, line.indent + m.indices[2][0], line.indent + m.indices[2][1]),
+          value: inside[1].trim(),
+          closeLine: i,
+          valueCol: line.indent + m.indices[3][0] + inside[0].length + 1 + (inside[1].length - inside[1].trimStart().length),
+        };
+      }
       return {
         kind: 'declaration',
         line: i,
@@ -556,14 +599,15 @@ class Analyzer {
     return { kind: 'bash', line: i, indent, lines, text: this.lines[i].text };
   }
 
-  parseFunction() {
+  /** `nameStart` skips what precedes the name, as in `@define interface name(`. */
+  parseFunction(nameStart = 0) {
     const start = this.idx;
     const line = this.lines[start];
     const indent = line.indent;
-    const paren = line.text.indexOf('(');
-    let name = line.text.slice(0, paren);
+    const paren = line.text.indexOf('(', nameStart);
+    let name = line.text.slice(nameStart, paren);
     let kind = 'function';
-    let nameCol = indent;
+    let nameCol = indent + nameStart;
     if (name.startsWith('.')) {
       kind = 'command';
       name = name.slice(1);
@@ -642,6 +686,7 @@ class Analyzer {
     const i = this.idx;
     const line = this.lines[i];
     if (/^@info(?:$|[\s(])/.test(line.text)) return this.parseInfo();
+    if (RE.define.test(line.text)) return this.parseDefine();
     const m = RE.macro.exec(line.text);
     if (!m) return null;
     const name = m[1];
@@ -649,6 +694,7 @@ class Analyzer {
     const nameRange = span(i, line.indent + 1, line.indent + 1 + name.length);
     const header = line.raw.trimEnd();
     if (name === 'hook') return this.parseHook(i, line, m, nameRange, header);
+    if (name === 'inherit') return this.parseImplementation(i, line, m[2] ?? trailing ?? '', nameRange);
     const defines = !trailing && name !== 'import' && name !== 'info' && this.followingIndented(i, line.indent);
     this.idx++;
     if (defines) {
@@ -656,6 +702,70 @@ class Analyzer {
       this.parseBlock(line.indent);
     }
     return { kind: 'macro-call', name, line: i, indent: line.indent, nameRange, args: (trailing || '').trim(), header };
+  }
+
+  parseDefine() {
+    const i = this.idx;
+    const line = this.lines[i];
+    const nameRange = span(i, line.indent + 1, line.indent + '@define'.length);
+    const report = (message) => this.report('error', nameRange, message, 'define');
+    if (line.indent !== 0) report('@define is only allowed at the top level of a file');
+    const columns = ([from, to]) => span(i, line.indent + from, line.indent + to);
+
+    const iface = RE.defineInterface.exec(line.text);
+    if (iface) {
+      const node = this.parseFunction(iface.indices[1][0]);
+      return { ...node, kind: 'interface' };
+    }
+
+    this.idx++;
+    const comment = scanShell(line.text).comments[0];
+    const text = comment ? line.text.slice(0, comment[0]).trimEnd() : line.text;
+    const type = RE.defineType.exec(text);
+    if (!type) {
+      report(
+        /^@define\s+interface(?=\s|$)/.test(text)
+          ? "@define interface: expected 'name(...)', without a leading '.'"
+          : "@define: expected 'type name<...>' or 'interface name(...)'",
+      );
+      return { kind: 'invalid', line: i };
+    }
+    const name = type[1];
+    if (TYPE_WORDS.has(name)) report(`@define type: cannot redefine the built-in '${name}'`);
+    const inside = splitTypeDefault(type[2]);
+    if (inside && type[3] !== undefined) report(`@define type ${name}: two defaults`);
+    const value = inside ? inside[1] : type[3];
+    return {
+      kind: 'define-type',
+      name,
+      line: i,
+      nameRange: columns(type.indices[1]),
+      datatype: parseType(inside ? inside[0] : type[2]),
+      typeRange: columns(type.indices[2]),
+      default: value === undefined ? null : value.trim(),
+    };
+  }
+
+  /** `@inherit name` on its own line applies an interface to the definition below it. */
+  parseImplementation(i, line, args, nameRange) {
+    const all = splitWords(args);
+    const comment = all.findIndex((word) => word.startsWith('#'));
+    const names = comment < 0 ? all : all.slice(0, comment);
+    this.idx++;
+    const fail = (message) => {
+      this.report('error', nameRange, message, 'interface');
+      return { kind: 'invalid', line: i };
+    };
+    if (names.length !== 1) return fail('@inherit: expected one interface name');
+    const name = names[0];
+    const next = this.peek();
+    if (!(next && next.indent === line.indent && RE.function.test(next.text))) {
+      return fail(`@inherit ${name}: expected a function or command on the next line`);
+    }
+    const node = this.parseFunction();
+    const col = line.indent + Math.max(0, line.text.indexOf(name, '@inherit'.length));
+    node.implements = { name, range: span(i, col, col + name.length) };
+    return node;
   }
 
   parseHook(i, line, match, nameRange, header) {
@@ -919,26 +1029,134 @@ class Analyzer {
     };
   }
 
+  collectDefinitions(nodes) {
+    for (const node of nodes) {
+      if (node.kind !== 'define-type' && node.kind !== 'interface') continue;
+      const what = node.kind === 'interface' ? 'interface' : 'type';
+      const defined = node.kind === 'interface' ? this.interfaces : this.typeDefs;
+      const prior = defined.get(node.name);
+      if (prior) {
+        this.report('error', node.nameRange, `@define: ${what} '${node.name}' is already defined on line ${prior.line + 1}`, 'define');
+      } else {
+        defined.set(node.name, node);
+      }
+    }
+  }
+
+  /**
+   * The built-in type behind `info`, with the default its definitions bring.
+   * `info.external` marks a name an import may define; nothing about it is checked.
+   */
+  resolveType(info, seen = []) {
+    const name = customName(info);
+    if (!name) return { info, default: null };
+    const unchecked = (extra) => ({ info: { ...info, base: '', ...extra }, default: null });
+    const definition = this.typeDefs.get(name);
+    if (!definition) return this.hasImports ? unchecked({ external: true }) : { info, default: null };
+    if (seen.includes(name)) return unchecked({ problem: `Type '${name}' is defined in terms of itself` });
+    const inner = this.resolveType(definition.datatype, [...seen, name]);
+    if (inner.info.problem) return unchecked({ problem: inner.info.problem });
+    // A broken definition is reported where it is written.
+    if (customName(inner.info)) return unchecked({ external: true });
+    if (info.literals && inner.info.literals) return unchecked({ problem: `Type '${name}' already has a literal set` });
+
+    const literals = inner.info.literals || info.literals;
+    const literalSource = inner.info.literals ? inner.info : info;
+    const isConst = info.isConst || inner.info.isConst;
+    const isRef = info.isRef || inner.info.isRef;
+    const modifiers = [...(isConst ? ['const'] : []), ...(isRef ? ['ref'] : [])];
+    const base = inner.info.base;
+    let description = [...modifiers, base].join(' ');
+    if (literals) {
+      const [open, close] = literalSource.raw.includes('{') ? ['{', '}'] : ['(', ')'];
+      description += ` ${open}${literals.join(' ')}${close}`;
+    }
+    return {
+      info: { raw: info.raw, datatype: [...modifiers, base], literals, base, isConst, isRef, description, custom: name },
+      default: definition.default ?? inner.default,
+    };
+  }
+
+  resolveParams(params) {
+    for (const p of params) {
+      if (p.kind === 'group') this.resolveParams(p.params);
+      else if (p.kind === 'exclusive') this.resolveParams(p.options);
+      else if (p.datatype && !p.inherited) {
+        const resolved = this.resolveType(p.datatype);
+        if (resolved.info === p.datatype) continue;
+        p.datatype = resolved.info;
+        if (p.default === null && resolved.default !== null && !p.repeat && !resolved.info.isRef) {
+          p.default = resolved.default;
+          p.defaultFromType = true;
+        }
+      }
+    }
+  }
+
+  /** The interface an `@inherit` line names, with its own members collected. */
+  interfaceNamed({ name, range }) {
+    const found = this.interfaces.get(name);
+    if (!found) {
+      if (!this.hasImports) this.report('error', range, `@inherit: unknown interface '${name}'`, 'interface');
+      return null;
+    }
+    if (found.collecting) {
+      this.report('error', range, `@inherit: interface '${name}' includes itself`, 'interface');
+      return null;
+    }
+    if (!found.children) this.collectFunction(found, []);
+    return found;
+  }
+
   collectFunctions(nodes, chain) {
     for (const node of nodes) {
-      if (node.kind === 'function' || node.kind === 'command') {
-        node.parent = chain[chain.length - 1] || null;
-        node.children = [];
-        node.params = node.params.flatMap((param) => {
-          if (param.kind !== 'inherit') return [param];
-          if (node.parent) return node.parent.params;
-          this.report('error', tokenRange(param.token), '@inherit requires a parent command or function', 'param');
-          return [];
-        });
-        node.leaves = leavesOf(node.params);
-        if (node.parent) node.parent.children.push(node);
-        this.functions.push(node);
-        if (node.kind === 'function' || !chain.length) this.callable.set(node.name, node);
-        this.collectFunctions(node.body, [...chain, node]);
+      if (isDefinition(node)) {
+        // An interface may have been collected early by the first `@inherit` of it.
+        if (!node.children) this.collectFunction(node, chain);
       } else {
         for (const child of childBlocks(node)) this.collectFunctions(child, chain);
       }
     }
+  }
+
+  collectFunction(node, chain) {
+    node.parent = chain[chain.length - 1] || null;
+    node.children = [];
+    node.collecting = true;
+    const applied = node.implements ? this.interfaceNamed(node.implements) : null;
+    // With an unknown interface, parameters from an import may exist.
+    node.open = Boolean((node.parent && node.parent.open) || (node.implements && !applied && this.hasImports));
+    // What this definition implements: a named interface, and any member it overrides.
+    const bases = [...(applied ? [applied] : []), ...(node.overrides || [])];
+
+    const own = node.params.flatMap((param) => {
+      if (param.kind !== 'inherit') return [param];
+      if (node.parent) return node.parent.params;
+      this.report('error', tokenRange(param.token), '@inherit requires a parent command or function', 'param');
+      return [];
+    });
+    this.resolveParams(own);
+    node.params = [...bases.flatMap((base) => inheritedParams(base.params)), ...own];
+    node.leaves = leavesOf(node.params);
+    if (node.parent) node.parent.children.push(node);
+    this.functions.push(node);
+    const template = node.kind === 'interface' || chain.some((outer) => outer.kind === 'interface');
+    if (!template && (node.kind === 'function' || !chain.length)) this.callable.set(node.name, node);
+
+    const inherited = new Map();
+    for (const base of bases) {
+      for (const member of base.children) {
+        const override = node.body.find((child) => child.kind === member.kind && child.name === member.name);
+        if (override) (override.overrides = override.overrides || []).push(member);
+        else inherited.set(`${member.kind} ${member.name}`, member);
+      }
+    }
+    this.collectFunctions(node.body, [...chain, node]);
+    for (const member of inherited.values()) {
+      node.children.push(member);
+      if (!template && member.kind === 'function' && !this.callable.has(member.name)) this.callable.set(member.name, member);
+    }
+    node.collecting = false;
   }
 
   commandChild(parent, name) {
@@ -1024,6 +1242,7 @@ class Analyzer {
         this.checkText(this.valueSegments(node, node.col), scope, { calls: 'substitution' });
         break;
       case 'declaration':
+        node.datatype = this.resolveType(node.datatype).info;
         this.validateType(node.datatype, node.typeRange);
         this.types.set(node.name, node.datatype);
         this.defineVariable(node);
@@ -1033,7 +1252,11 @@ class Analyzer {
         break;
       case 'function':
       case 'command':
+      case 'interface':
         this.checkFunction(node, scope);
+        break;
+      case 'define-type':
+        this.checkDefinedType(node);
         break;
       case 'hook':
         this.checkHook(node, scope);
@@ -1053,7 +1276,7 @@ class Analyzer {
       if (scope.inBlock || owner) {
         this.report('error', node.nameRange, `@hook ${node.hook.name} is only allowed at the top level of a file`, 'hook-placement');
       }
-    } else if (scope.inBlock || (owner && owner.kind !== 'command')) {
+    } else if (scope.inBlock || (owner && owner.kind !== 'command' && owner.kind !== 'interface')) {
       const where = scope.inBlock ? 'only allowed at the top level of a file or directly inside a command' : 'only allowed directly inside a command';
       this.report('error', node.nameRange, `@hook is ${where}`, 'hook-placement');
     }
@@ -1075,9 +1298,20 @@ class Analyzer {
     });
   }
 
+  checkDefinedType(node) {
+    const resolved = this.resolveType(node.datatype, [node.name]);
+    this.validateType(resolved.info, node.typeRange);
+    const value = node.default ?? resolved.default;
+    const literal = value === null ? null : literalValue(value);
+    if (node.default !== null && literal !== null && literal !== '' && hasTypeTest(resolved.info) && !accepts(literal, resolved.info)) {
+      this.report('error', node.typeRange, `Default ${value} is not a valid ${resolved.info.description}`, 'param-default');
+    }
+  }
+
   checkAssignment(node, scope) {
-    let info = node.datatype;
+    let info = node.datatype && this.resolveType(node.datatype).info;
     if (info) {
+      node.datatype = info;
       this.validateType(info, node.typeRange);
       this.types.set(node.name, info);
     } else {
@@ -1129,15 +1363,19 @@ class Analyzer {
         'nested-command',
       );
     }
-    const key = [...scope.fnChain.map((f) => f.name), label].join(' ');
-    const prior = this.definedFunctions.get(key);
+    const keyOf = (fn, name) => (fn.kind === 'interface' ? `@${fn.name}` : name);
+    const key = [...scope.fnChain.map((f) => keyOf(f, f.name)), keyOf(node, label)].join(' ');
+    // Duplicate interfaces are reported with the other definitions.
+    const prior = node.kind !== 'interface' && this.definedFunctions.get(key);
     if (prior) {
       this.report('warning', node.nameRange, `'${label}' is already defined on line ${prior.line + 1}`, 'duplicate-function');
     } else {
       this.definedFunctions.set(key, node);
     }
     this.checkParams(node);
-    if (!node.body.length) {
+    // An interface may declare only parameters, and an implementation may add nothing.
+    const filled = node.kind === 'interface' || node.implements || node.overrides || (node.parent && node.parent.open);
+    if (!node.body.length && !filled) {
       this.report('warning', node.nameRange, `'${label}' has an empty body: indent the lines that belong to it`, 'empty-block');
     }
     this.check(node.body, { fnChain: [...scope.fnChain, node], inBlock: false });
@@ -1154,16 +1392,25 @@ class Analyzer {
       } else {
         seen.set(leaf.name, leaf);
       }
+      if (leaf.inherited) {
+        if (leaf.kind === 'arg' && !rest && leaf.array) rest = leaf;
+        if (!(leaf.kind === 'opt' && leaf.datatype.base === 'bool' && !leaf.datatype.isRef) && !leaf.array) {
+          this.types.set(leaf.name, leaf.datatype);
+        }
+        continue;
+      }
       this.validateType(leaf.datatype, range);
       if (leaf.datatype.isRef && (leaf.array || leaf.kind === 'rest')) {
         this.report('error', range, 'ref parameters cannot be repeatable', 'param');
       }
-      if (leaf.default !== null) {
+      // A default from a type definition is checked there, except against a bool option.
+      if (leaf.default !== null && !leaf.defaultFromType) {
         if (leaf.array) {
           this.report('warning', range, 'Defaults are ignored for repeatable parameters', 'param-default');
         } else {
           const literal = literalValue(leaf.default);
-          if (literal !== null && !leaf.datatype.isRef && hasTypeTest(leaf.datatype) && !accepts(literal, leaf.datatype)) {
+          // An empty default means no value, which is never checked.
+          if (literal !== null && literal !== '' && !leaf.datatype.isRef && hasTypeTest(leaf.datatype) && !accepts(literal, leaf.datatype)) {
             this.report('error', range, `Default ${leaf.default} is not a valid ${leaf.datatype.description}`, 'param-default');
           }
         }
@@ -1261,7 +1508,7 @@ class Analyzer {
         if (dashes === '--') this.report('warning', range, `'${full}' refers to an option, but is used outside of a function`, 'unknown-option-ref');
         continue;
       }
-      const known = scope.fnChain.some((fn) => fn.leaves.some((leaf) => paramNames(leaf).includes(name)));
+      const known = scope.fnChain.some((fn) => fn.open || fn.leaves.some((leaf) => paramNames(leaf).includes(name)));
       if (!known) {
         const fn = scope.fnChain[scope.fnChain.length - 1];
         this.report('warning', range, `'${full}' does not match any parameter of '${fn.name}'`, 'unknown-option-ref');
@@ -1316,7 +1563,7 @@ class Analyzer {
         });
       }
 
-      if (!fn.leaves.length) continue;
+      if (!fn.leaves.length || fn.open) continue;
       const argsStart = start + parts[depth - 1].index + parts[depth - 1].text.length;
       this.checkCallArgs(fn, text, argsStart, end, rangeAt);
     }
@@ -1355,9 +1602,14 @@ class Analyzer {
   }
 
   validateType(info, range) {
+    if (info.problem) return this.report('error', range, info.problem, 'type');
+    if (info.external) return;
     const words = info.datatype;
     if (!words.length) return this.report('error', range, 'Missing type', 'type');
     const unknown = words.find((w) => !TYPE_WORDS.has(canonicalType(w)) && !TYPE_NAMES.includes(w));
+    if (unknown && this.typeDefs.has(unknown)) {
+      return this.report('error', range, `Custom type '${unknown}' cannot be combined with a built-in type`, 'type');
+    }
     if (unknown) {
       return this.report(
         'error',
@@ -1440,7 +1692,7 @@ function childBlocks(node) {
 function endLine(node) {
   let last = node.kind === 'bash' ? node.lines[node.lines.length - 1] : node.closeLine ?? node.line;
   if (node.kind === 'case') for (const arm of node.arms) last = Math.max(last, arm.line);
-  const blocks = node.kind === 'function' || node.kind === 'command' ? [node.body] : childBlocks(node);
+  const blocks = isDefinition(node) ? [node.body] : childBlocks(node);
   for (const block of blocks) {
     if (block.length) last = Math.max(last, endLine(block[block.length - 1]));
   }
@@ -1469,8 +1721,9 @@ function buildSymbols(analyzer, nodes) {
   };
   const visit = (list) => {
     for (const node of list) {
-      if (node.kind === 'function' || node.kind === 'command') {
-        const params = node.leaves.map((leaf) => ({
+      if (isDefinition(node)) {
+        // Inherited parameters are written in the interface, outside this symbol.
+        const params = node.leaves.filter((leaf) => !leaf.inherited).map((leaf) => ({
           name: leaf.kind === 'rest' ? `*${leaf.name}` : leaf.flags && leaf.flags.length > 1 ? leaf.flags.join('|') : leaf.flag || leaf.name,
           detail: leaf.datatype.description,
           kind: leaf.kind,
@@ -1485,6 +1738,15 @@ function buildSymbols(analyzer, nodes) {
           range: fullRange(node),
           selectionRange: node.nameRange,
           children: [...params, ...buildSymbols(analyzer, node.body)],
+        });
+      } else if (node.kind === 'define-type') {
+        symbols.push({
+          name: node.name,
+          detail: `<${node.datatype.description}>`,
+          kind: 'type',
+          range: fullRange(node),
+          selectionRange: node.nameRange,
+          children: [],
         });
       } else if ((node.kind === 'declaration' || node.kind === 'assignment') && !seen.has(node.name)) {
         seen.add(node.name);
@@ -1516,8 +1778,10 @@ function analyze(source) {
     callable: [...analyzer.callable.values()].filter((fn) => fn.name),
     variables: analyzer.variables,
     callSegments: analyzer.callSegments,
+    typeDefs: analyzer.typeDefs,
+    interfaces: analyzer.interfaces,
     findFunction(name) {
-      return analyzer.callable.get(name) || analyzer.functions.find((fn) => fn.name === name) || null;
+      return analyzer.callable.get(name) || analyzer.functions.find((fn) => fn.name === name && fn.kind !== 'interface') || null;
     },
     resolveCommandPath(segments) {
       return analyzer.resolveCommandPath(segments);

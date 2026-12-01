@@ -153,6 +153,81 @@ do
 
   open({ 'mode<{fast slow}>' })
   eq('bare literal set highlight', group_at(1, 'fast'), 'scrippoTypeLiteral')
+
+  local inside = analyzer.analyze({ 'e<{go stop}="go">' }).variables.e
+  eq('literal default inside the type', { inside.type.base, inside.type.text }, { 'str', '{go stop}' })
+  open({ 'mode<{fast slow}="slow">' })
+  eq('literal default highlight', group_at(1, 'slow', 2), 'scrippoDoubleString')
+end
+
+-- ---------------------------------------------------------------- definitions
+do
+  local source = {
+    '@define type opts<{go stop}=stop>',
+    '@define interface thing(',
+    '  name<opts>',
+    '  --age<int>',
+    ')',
+    '  .speak([--loud])',
+    '    -> "..."',
+    '  helper()',
+    '    -> hi',
+    '@inherit thing',
+    '.dog([--breed<str>])',
+    '  .speak()',
+    '    -> "BARK"',
+    '@inherit thing',
+    '.person()',
+  }
+  local analysis = require('scrippo.analyzer').analyze(source)
+  eq('defined type recorded', analysis.types.opts and analysis.types.opts.text, '{go stop}=stop')
+  eq('interface parameters are not variables', analysis.variables.name, nil)
+
+  local function complete_at(line)
+    local lines = vim.list_extend(vim.deepcopy(source), { line })
+    local result = require('scrippo.complete').complete(lines, #lines, #line)
+    local out = {}
+    for _, item in ipairs(result and result.items or {}) do
+      out[#out + 1] = item.label
+    end
+    return out
+  end
+  eq('inherited subcommand', complete_at('person '), { 'speak' })
+  eq('overridden subcommand listed once', complete_at('dog '), { 'speak' })
+  eq('inherited option', complete_at('dog --'), { '--age', '--breed' })
+  eq('override keeps options', complete_at('dog speak --'), { '--loud' })
+  eq('interface name', complete_at('@inherit '), { 'thing' })
+  eq('define forms', complete_at('@define '), { 'type', 'interface' })
+  check('custom type completes', vim.tbl_contains(complete_at('x<'), 'opts'))
+  check('custom type completes in a definition', vim.tbl_contains(complete_at('@define type other<'), 'opts'))
+  local start = complete_at('')
+  check('interface members are not top-level commands', not vim.tbl_contains(start, 'speak') and not vim.tbl_contains(start, 'thing'), vim.inspect(start))
+  check('inherited function is callable', vim.tbl_contains(start, 'helper'), vim.inspect(start))
+  check('define macro', vim.tbl_contains(complete_at('@def'), 'define'))
+
+  open(source)
+  eq('define highlight', group_at(1, '@define'), 'scrippoDefine')
+  eq('define type keyword', group_at(1, 'type'), 'scrippoDefineType')
+  eq('defined type name', group_at(1, 'opts'), 'scrippoTypeDefName')
+  eq('defined type literal', group_at(1, 'go'), 'scrippoTypeLiteral')
+  eq('define interface keyword', group_at(2, 'interface'), 'scrippoDefineInterface')
+  eq('interface name highlight', group_at(2, 'thing'), 'scrippoInterfaceName')
+  eq('interface parameter', group_at(3, 'name'), 'scrippoParamName')
+  eq('custom type in parameter', group_at(3, 'opts'), 'scrippoTypeName')
+  eq('applied interface', group_at(10, 'thing'), 'scrippoImplementsName')
+
+  local function indent_after(line)
+    open({ line })
+    vim.bo.shiftwidth = 2
+    vim.bo.expandtab = true
+    vim.api.nvim_buf_set_lines(0, 1, 1, false, { '' })
+    vim.cmd('let v:lnum = 2')
+    return vim.fn.eval('GetScrippoIndent()')
+  end
+  eq('indent after interface header', indent_after('@define interface thing(name)'), 2)
+  eq('indent in open interface parameters', indent_after('@define interface thing('), 2)
+  eq('no indent after define type', indent_after('@define type t<{a b}>'), 0)
+  eq('no indent after an applied interface', indent_after('@inherit thing'), 0)
 end
 
 -- ---------------------------------------------------------------- completion

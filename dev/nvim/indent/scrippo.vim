@@ -19,8 +19,8 @@ set cpo&vim
 " A line opens an indented block when it is a complete block header: a
 " condition, `else`, a loop head, a macro/function/command header with its
 " parameter list closed, a case arm without a body, or a lone `)`.
-let s:opener = '\v^\s*%(%(if|elif|while|case)\s+\S.*|else|for\s+\w+\s+in\s+\S.*|\@\h\w*\(.*\)|%(\.|\.?\h[[:alnum:]_-]*)\(.*\)|[^[:space:]()#][^()]*\)|\))\s*$'
-let s:open_params = '\v^\s*%(\@\h\w*|\.?\h[[:alnum:]_-]*|\.)\([^)]*$'
+let s:opener = '\v^\s*%(%(if|elif|while|case)\s+\S.*|else|for\s+\w+\s+in\s+\S.*|\@\h\w*\(.*\)|%(\@define\s+interface\s+)?%(\.|\.?\h[[:alnum:]_-]*)\(.*\)|[^[:space:]()#][^()]*\)|\))\s*$'
+let s:open_params = '\v^\s*%(\@define\s+interface\s+\h[[:alnum:]_-]*|\@\h\w*|\.?\h[[:alnum:]_-]*|\.)\([^)]*$'
 
 function! s:StripComment(line) abort
   return substitute(a:line, '\v%(^|\s)#.*$', '', '')

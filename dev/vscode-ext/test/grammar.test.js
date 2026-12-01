@@ -33,6 +33,13 @@ test('literal types without a kind', async () => {
   }
 });
 
+test('a default inside a literal type', async () => {
+  const src = 'mode<{fast slow}="slow">';
+  assert.match(await scopeOf(src, 'fast'), /constant\.other\.literal/);
+  assert.match(await scopeOf(src, '='), /keyword\.operator\.assignment/);
+  assert.match(await scopeOf(src, 'slow', 1), /string\.quoted\.double/);
+});
+
 test('flag aliases are one option', async () => {
   const src = 'f(\n  [-s / --style<str>]\n  [-a / --all]\n)\n  echo';
   assert.match(await scopeOf(src, '-s / --style'), /variable\.parameter\.option/);
@@ -168,4 +175,17 @@ test('hook names are not highlighted as shell keywords', async () => {
     assert.match(scope, /entity\.name\.function\.hook/, name);
     assert.doesNotMatch(scope, /keyword|support\.function|flow/, name);
   }
+});
+
+test('definitions and the interface they apply are highlighted', async () => {
+  const src = '@define type opts<{go stop}=stop>\n@define interface thing(\n  name<opts>\n)\n@inherit thing\n.dog()';
+  assert.match(await scopeOf(src, 'define'), /entity\.name\.function\.macro/);
+  assert.match(await scopeOf(src, 'type'), /storage\.type/);
+  assert.match(await scopeOf(src, 'opts'), /entity\.name\.type/);
+  assert.match(await scopeOf(src, 'go'), /constant\.other\.literal/);
+  assert.match(await scopeOf(src, 'thing'), /entity\.name\.type\.interface/);
+  assert.match(await scopeOf(src, 'name'), /meta\.interface.*variable\.parameter/);
+  assert.match(await scopeOf(src, 'opts', 1), /entity\.name\.type/);
+  assert.match(await scopeOf(src, 'thing', 1), /entity\.name\.type\.interface/);
+  assert.match(await scopeOf(src, 'dog'), /entity\.name\.function\.command/);
 });

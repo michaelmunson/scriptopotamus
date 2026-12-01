@@ -30,6 +30,7 @@ A word that starts with `-` is an option. Any other word is a positional argumen
 | `-v<str>` | Required string option. The caller writes `-v value`. |
 | `[--mode<str {a b c}>]` | Optional string option limited to those words. |
 | `mode<{a b c}>` | String argument limited to those words. Short for `<str {a b c}>`; see [literal sets](/variables#literal-sets). |
+| `mode<{a b c}="a">` | Limited argument with a default, which must be one of the words. See [defaults](/variables#defaults). |
 | `--items<str>...` | Repeatable string option. Values collect into an array until the next flag. |
 | `files...` | Repeatable argument. The remaining positionals are the array. |
 | `*rest` | Everything after the fixed positionals, kept verbatim. |
@@ -37,6 +38,8 @@ A word that starts with `-` is an option. Any other word is a positional argumen
 Brackets make a parameter optional. A default also supplies a value when the caller omits it. Repeatable parameters (`...`) are optional in the sense that zero occurrences are allowed, and they bind an array.
 
 Bool options are `true` when present. Their default is `false` unless you write one, as in `[--loud<bool=true>]`.
+
+A type may also be a [custom type](/define#custom-types), which can supply a default. To share a parameter list between definitions, use an [interface](/define#interfaces).
 
 ## Names in the body
 

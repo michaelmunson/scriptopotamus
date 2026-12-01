@@ -45,10 +45,10 @@ function labels(lines, text, after, options) {
 test('macros complete after @', () => {
   const found = at(SOURCE, '  @im');
   assert.equal(found.from, 3);
-  assert.deepEqual(found.items.map((i) => i.label), ['inherit', 'usage', 'hook', 'import', 'info']);
+  assert.deepEqual(found.items.map((i) => i.label), ['inherit', 'usage', 'hook', 'import', 'info', 'define']);
   assert.equal(found.items.find((item) => item.label === 'import').insertText, 'import ${1:scrippo/*}');
   const defined = ['@say()', '  -> "hi"', '@'];
-  assert.deepEqual(labels(defined.slice(0, 2), defined[2]), ['inherit', 'usage', 'hook', 'import', 'info']);
+  assert.deepEqual(labels(defined.slice(0, 2), defined[2]), ['inherit', 'usage', 'hook', 'import', 'info', 'define']);
   assert.notDeepEqual(labels(SOURCE, 'user@ho'), ['import']);
 });
 
@@ -205,4 +205,23 @@ test('hook macro completes with a body snippet', () => {
   const hook = found.items.find((item) => item.label === 'hook');
   assert.ok(hook);
   assert.match(hook.insertText, /^hook \$\{1\|exec,exit,pre-install,post-install\|\}/);
+});
+
+test('defined types and interfaces complete', () => {
+  const defined = [
+    '@define type opts<{go stop}>',
+    '@define interface thing(name)',
+    '  .speak([--loud])',
+    '    -> "..."',
+    '@inherit thing',
+    '.dog([--breed<str>])',
+    '  -> $breed',
+  ];
+  assert.ok(labels(defined, 'x<').includes('opts'));
+  assert.ok(labels(defined, '@define type other<').includes('opts'));
+  assert.deepEqual(labels(defined, '@inherit '), ['thing']);
+  assert.deepEqual(labels(defined, '@define '), ['type', 'interface']);
+  // Inherited commands and options complete on the implementation.
+  assert.deepEqual(labels(defined, 'dog '), ['speak']);
+  assert.deepEqual(labels(defined, 'dog speak --'), ['--loud']);
 });

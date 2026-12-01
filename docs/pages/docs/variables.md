@@ -48,6 +48,8 @@ limit<const int>=3
 
 Reassigning a const is a compile error: `cannot reassign const 'PI'`. Const integers and lists are bash readonly variables (`declare -r` combined with `-i` or `-a`).
 
+To name a type of your own, use [`@define type`](/define#custom-types).
+
 ## ref
 
 `ref` declares a nameref. The value you assign is the name of another variable, and reads and writes follow that variable.
@@ -77,6 +79,21 @@ bump<{patch minor major}>
 ```
 
 The short form works wherever a type does, including parameters, and `const` and `ref` may still come before it. It needs braces: `<(fast slow)>` is a compile error. It is always a `str` set, so other kinds must be written out, as in `<int {1 2 3}>`. Usage text and error messages show the full `str {…}` type.
+
+### Defaults
+
+A default may follow the set inside the type:
+
+```scrippo
+bump<{patch minor major}="patch">
+level<const int {1 2 3}=1>
+```
+
+On a variable, `name<{a b}="a">` means the same as `name<{a b}>="a"`.
+
+On a parameter, the default is the value used when the caller omits it, as in `[--bump<{patch minor major}=patch>]`. A parameter default that is not in the set is a compile error. Some defaults are not checked while compiling: an empty one, one the shell expands (such as `$mode` or `~`), a `ref` default (it is a variable name), and one on a repeatable parameter (it is ignored). Quote a default that contains spaces, as in `<{"two words" other}="two words">`.
+
+### Checks
 
 The set is part of the runtime check. For `str`, `any`, `list`, and `dict`, the literal set is the whole check. For `int`, `float`, and `bool`, the value must match both the kind and the set. Usage text prints the set inside the type, for example `<str {patch minor major}>`.
 

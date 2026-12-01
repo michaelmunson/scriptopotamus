@@ -82,6 +82,12 @@ function registerScrippo(Prism) {
     },
     string,
     interpolation,
+    // Before `function`, which consumes the words this looks behind for.
+    'class-name': {
+      pattern:
+        /(^[ \t]*@(?:inherit|define[ \t]+(?:type|interface))[ \t]+)[A-Za-z_][\w-]*/m,
+      lookbehind: true,
+    },
     function: [
       {
         pattern: /(^[ \t]*)\.(?:[A-Za-z_][\w-]*)?(?=[ \t]*\()/m,
@@ -89,6 +95,9 @@ function registerScrippo(Prism) {
       },
       {
         pattern: /@hook[ \t]+(?:exec|exit|pre-install|post-install)(?![\w-])/,
+      },
+      {
+        pattern: /@define[ \t]+(?:type|interface)(?![\w-])/,
       },
       {
         pattern: /@[A-Za-z_]\w*/,

@@ -18,7 +18,9 @@ const RE = {
   macro: /(?:^|[^\w$])@([A-Za-z_]\w*)?$/,
   optionRef: /\$(--?[A-Za-z0-9_-]*)$/,
   variable: /\$\{?([A-Za-z_]\w*)?$/,
-  declarationType: /^\s*[A-Za-z_]\w*<([^<>]*)$/,
+  declarationType: /^\s*(?:@define\s+type\s+)?[A-Za-z_]\w*<([^<>]*)$/,
+  implementation: /^\s*@inherit[ \t]+([A-Za-z_][\w-]*)?$/,
+  defineForm: /^\s*@define[ \t]+([A-Za-z]*)$/,
   paramType: /(?:^|[\s(\[|])(?:\*|-{0,2})[A-Za-z_][\w-]*<([^<>]*)$/,
   statementLead: /^(?:(?:if|elif|while)\s+)?(?:!\s+)?/,
   separator: /[;&|(`]/g,
@@ -140,14 +142,21 @@ function optionRefItems(analysis, line) {
   return [...items.values()];
 }
 
-function typeItems(before) {
+function typeItems(before, definitions) {
   const words = before.filter((w) => w !== 'const' && w !== 'ref');
   if (words.length) return [];
   const names = [];
   if (!before.includes('const') && !before.includes('ref')) names.push('const');
   if (!before.includes('ref')) names.push('ref');
   names.push(...TYPE_NAMES);
-  return names.map((name) => ({ label: name, kind: 'type', documentation: docs.TYPES[name] }));
+  const builtin = names.map((name) => ({ label: name, kind: 'type', documentation: docs.TYPES[name] }));
+  const defined = [...definitions.values()].map((type) => ({
+    label: type.name,
+    kind: 'type',
+    detail: `<${type.datatype.description}>`,
+    documentation: `Type defined on line ${type.line + 1}`,
+  }));
+  return [...builtin, ...defined];
 }
 
 function typeCompletion(analysis, prefix, line) {
@@ -156,7 +165,24 @@ function typeCompletion(analysis, prefix, line) {
   if (!m || /[={(]/.test(m[1])) return null;
   const words = m[1].split(/\s+/);
   const current = words.pop();
-  return result(prefix, current, typeItems(words.filter(Boolean)));
+  return result(prefix, current, typeItems(words.filter(Boolean), analysis.typeDefs));
+}
+
+function definitionCompletion(analysis, prefix, line) {
+  let m = RE.implementation.exec(prefix);
+  if (m) {
+    const items = [...analysis.interfaces.values()]
+      // The interface being written cannot apply itself.
+      .filter((item) => !(item.line <= line && line <= item.closeLine))
+      .map((item) => ({ label: item.name, kind: 'interface', detail: item.leaves.map(describeParam).join(' '), documentation: codeblock(item.header) }));
+    return result(prefix, m[1], items);
+  }
+  m = RE.defineForm.exec(prefix);
+  if (!m) return null;
+  return result(prefix, m[1], [
+    { label: 'type', kind: 'keyword', insertText: 'type ${1:name}<${2:str}>', snippet: true },
+    { label: 'interface', kind: 'keyword', insertText: 'interface ${1:name}(${2:params})\n\t$0', snippet: true },
+  ]);
 }
 
 function flagItemsFor(fn, used) {
@@ -296,7 +322,7 @@ function complete(analysis, lineText, line, character, options = {}) {
   if ((m = RE.macro.exec(prefix))) return result(prefix, m[1], macroItems(analysis, false));
   if ((m = RE.optionRef.exec(prefix))) return result(prefix, m[1], optionRefItems(analysis, line));
   if ((m = RE.variable.exec(prefix))) return result(prefix, m[1], variableItems(analysis, line));
-  return importCompletion(prefix, options) || typeCompletion(analysis, prefix, line) || commandCompletion(analysis, prefix, scanned.mask);
+  return definitionCompletion(analysis, prefix, line) || importCompletion(prefix, options) || typeCompletion(analysis, prefix, line) || commandCompletion(analysis, prefix, scanned.mask);
 }
 
 module.exports = { complete };

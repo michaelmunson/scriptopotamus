@@ -58,10 +58,16 @@ M.BUILTINS = {
     pkg = 'config',
   },
   inherit = {
-    signature = '@inherit',
-    description = 'Inherit parameters and options from the parent command or function. Use inside a parameter list.',
+    signature = '@inherit\n@inherit <interface>',
+    description = 'Inside a parameter list, `@inherit` copies the parameters of the parent command or function. On its own line above a function or command, `@inherit <interface>` applies a `@define interface`: parameters add up, interface first; nested functions and commands merge by name; any other statement in the definition replaces the interface\'s statements.',
     macro = true,
     snippet = 'inherit',
+  },
+  define = {
+    signature = '@define type name<type[=default]>\n@define interface name(params...)\n  body',
+    description = 'Name a custom type, or an interface that functions and commands apply with `@inherit name`. Top level only. Definitions are visible in the whole file and in files that import its source; they emit no runtime code. A package installed with scrippolib is compiled bash and exports none.',
+    macro = true,
+    snippet = 'define ${1|type,interface|} ${2:name}',
   },
   usage = {
     signature = '@usage [code<int=1>] [--no-exit]',

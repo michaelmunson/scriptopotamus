@@ -141,6 +141,22 @@ test('a braced literal set without a kind is a str set', () => {
   assert.deepEqual(codes(['a<(x y)>']), ['1:type']);
 });
 
+test('a literal type may hold its default', () => {
+  assert.deepEqual(codes(['a<{x y}="x">', 'b<const {x y}=y>', 'c<int {1 2}=2>', 'd<str (x y)=x>']), []);
+  assert.deepEqual(codes(['a<{x y}=z>']), ['1:type-mismatch']);
+  assert.deepEqual(codes(['b<const {x y}=y>', 'b=x']), ['2:const-reassign']);
+  const [d] = lint(['a<{x y}= z>']);
+  assert.equal(d.col, 10);
+});
+
+test('literal defaults are compared like the compiler does', () => {
+  const quoted = '{"two words" x}';
+  assert.deepEqual(codes([`f(v<${quoted}="two words">)`, '  echo']), []);
+  assert.deepEqual(codes([`a<${quoted}>="two words"`]), []);
+  assert.deepEqual(codes(['f([--m<{x y}="">])', '  echo']), []);
+  assert.deepEqual(codes(['f(v<{x y}=z>)', '  echo']), ['1:param-default']);
+});
+
 test('literal assignments are type checked like the compiler does', () => {
   const [d] = lint(['my_num<int>="asd"']);
   assert.equal(d.code, 'type-mismatch');
@@ -351,4 +367,93 @@ test('hooks parse, take a body, and are placed correctly', () => {
   assert.deepEqual(codes('f()\n  @hook exec\n    echo x\n'), ['hook-placement']);
   assert.deepEqual(codes('.a()\n  if true\n    @hook exec\n      echo x\n'), ['hook-placement']);
   assert.ok(!codes('@hook exec\n  echo hi\n').includes('macro-definition'));
+});
+
+test('defined types resolve in parameters and variables', () => {
+  assert.deepEqual(lint([
+    '@define type opts<{go stop}=stop>  # shared',
+    '@define type twice<num=7>',
+    '@define type num<int {7 8}>',
+    '.cmd(choice<opts> [--n<twice>] [--flag<on>])',
+    '  x<opts>',
+    '  y<opts=go>',
+    '  z<opts>=go',
+    '  -> $choice $n $x $y $z $flag',
+    '@define type on<bool=true>',
+  ]), []);
+
+  const found = lint([
+    '@define type opts<{go stop}>',
+    '.cmd(a<opts=no> b<nope>)',
+    '  x<opts>=no',
+    '  -> $a $b $x',
+    '@define type bad<{p q}=r>',
+    '@define type one<two>',
+    '@define type two<one>',
+    '@define type str<int>',
+    '@define type opts<int>',
+  ]);
+  const at = (line, pattern) => assert.ok(found.some((d) => d.line === line && pattern.test(d.message)), `${line} ${pattern}: ${JSON.stringify(found)}`);
+  at(2, /Default no is not a valid str \{go stop\}/);
+  at(2, /Unknown type 'nope'/);
+  at(3, /expected str \{go stop\}, received no/);
+  at(5, /Default r is not a valid/);
+  at(6, /defined in terms of itself/);
+  at(8, /cannot redefine the built-in 'str'/);
+  at(9, /already defined on line 1/);
+});
+
+test('an interface adds its parameters and members to the implementation', () => {
+  const source = [
+    '@define interface thing(',
+    '  name<str>',
+    '  --age<int>',
+    ')',
+    '  .speak([--loud])',
+    '    -> "..."',
+    '',
+    '@inherit thing',
+    '.person()',
+    '',
+    '@inherit thing',
+    '.dog([--breed<str>])',
+    '  .speak()',
+    '    -> "$--loud"',
+    '',
+    '.use()',
+    '  person speak --loud',
+    '  dog speak --loud',
+  ];
+  assert.deepEqual(lint(source), []);
+  const analysis = analyze(source.join('\n'));
+  const dog = analysis.resolveCommandPath(['dog']).node;
+  assert.deepEqual(dog.leaves.map((leaf) => leaf.name), ['name', 'age', 'breed']);
+  assert.deepEqual(analysis.resolveCommandPath(['person', 'speak']).node.leaves.map((leaf) => leaf.name), ['loud']);
+  // Symbols keep to what each definition writes.
+  const symbol = analysis.symbols.find((s) => s.name === '.dog');
+  assert.deepEqual(symbol.children.map((child) => child.name), ['--breed', '.speak']);
+});
+
+test('interface misuse is reported', () => {
+  assert.deepEqual(codes(['@inherit nope', '.c()', '  -> a']), ['1:interface']);
+  assert.deepEqual(codes(['@inherit nope', '-> a']), ['1:interface']);
+  assert.deepEqual(codes(['@define interface i(n)', '@inherit i', '.c(n)', '  -> $n']), ['3:duplicate-param']);
+  assert.deepEqual(codes(['@define interface i()', '  @inherit i', '  .x()', '    -> a']), ['2:interface']);
+  assert.deepEqual(codes(['.c()', '  @define type t<int>', '  -> a']), ['2:define']);
+  assert.deepEqual(codes(['@define thing']), ['1:define']);
+});
+
+test('names that an import may define are not reported', () => {
+  assert.deepEqual(lint([
+    '@import defs.scrippo',
+    '.c(v<color> [--s<size=3>])',
+    '  x<color>',
+    '  -> $v $s',
+    '@inherit paints',
+    '.wall()',
+    '  .paint()',
+    '    -> $--c',
+    '.use()',
+    '  wall paint --c red',
+  ]), []);
 });
