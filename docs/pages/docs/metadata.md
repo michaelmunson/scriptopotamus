@@ -1,9 +1,9 @@
 ---
 title: Metadata
-description: The @info declaration for name, version, kind, and autoload.
+description: The @info declaration for name, version, description, and autoload.
 ---
 
-`@info` describes the file. It emits no bash. Ordinary scripts may omit it. A file that `scrippolib install` should install needs it.
+`@info` describes the file. It emits no bash. A file may omit it. A file that `scrippolib install` should install needs it.
 
 ## Placement
 
@@ -19,7 +19,6 @@ Write `@info` alone on its line, followed by indented options:
   --author "Ada Lovelace"
   --license MIT
   --repository "https://github.com/example/helpers"
-  --package
   --autoload enable
 ```
 
@@ -35,11 +34,11 @@ All option lines use the same indentation. Blank lines and comments are allowed 
 | `--author` | Text. |
 | `--license` | Text. |
 | `--repository` | Text, usually a Git URL. |
-| `--package` | This file is a package. |
-| `--script` | This file is a script. |
 | `--autoload` | `enable` (default) or `disable`. |
 
-`--script` and `--package` are mutually exclusive. Repeating any option is an error. Unknown options are an error. Every option is optional for a file you compile yourself. Installable entries need a kind, a name equal to the filename without `.scrippo`, and a version equal to the selected tag (ignoring a leading `v` on the tag).
+Repeating any option is an error. Unknown options are an error. Every option is optional for a file you compile yourself. Installable entries need a name equal to the filename without `.scrippo` and a version equal to the selected tag (ignoring a leading `v` on the tag).
+
+Older files may declare `--package` or `--script`. There is only [one kind of file](/files) now, so both are accepted and ignored.
 
 Multiple options may share an indented line, or each option may have its own line. A trailing `#` comment is allowed. Text values are literals: a bare word of letters, digits, and `_.-+/:@`, or a single-quoted or double-quoted string. Double-quoted values cannot contain `"`, `$`, `` ` ``, or `\`. Shell interpolation is rejected.
 
@@ -51,4 +50,4 @@ Multiple options may share an indented line, or each option may have its own lin
 
 ## What is stored
 
-The installer writes every field into `install.json` inside the snapshot: name, version, description, author, license, repository, kind, autoload, and the source path. Metadata is not available as a variable at runtime.
+The installer writes every field into `install.json` inside the snapshot: name, version, description, author, license, repository, autoload, and the source path. Metadata is not available as a variable at runtime.

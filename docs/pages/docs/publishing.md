@@ -7,7 +7,7 @@ Publishing is a Git tag on a repository of `.scrippo` files. There is no build h
 
 ## Layout
 
-Put installable files anywhere. Nested directories are fine. Names must be unique for each kind (`--package` and `--script` are separate namespaces).
+Put installable files anywhere. Nested directories are fine. Names must be unique within the repository.
 
 ```
 helpers/
@@ -20,7 +20,7 @@ helpers/
 
 ## Mark each entry
 
-The first statement is `@info` with a kind, a name, and a version. The name matches the file stem. The version matches the Git tag you are about to push, without a leading `v`.
+The first statement is `@info` with a name and a version. The name matches the file stem. The version matches the Git tag you are about to push, without a leading `v`.
 
 ```scrippo
 @info
@@ -30,13 +30,12 @@ The first statement is `@info` with a kind, a name, and a version. The name matc
   --author "Ada Lovelace"
   --license MIT
   --repository "https://github.com/example/helpers"
-  --package
 
 is_even(value<int>)
   [[ $((value % 2)) == 0 ]]
 ```
 
-A script uses `--script` and may contain `.()`. A package uses `--package` and exports functions or named commands. Full field rules are on [Metadata](/metadata).
+Full field rules are on [Metadata](/metadata). Add `--autoload disable` to a file that is only meant to be imported.
 
 ## Tag and push
 
@@ -57,9 +56,9 @@ scrippolib install -g https://github.com/example/helpers.git
 scrippolib update
 ```
 
-After a package install, `@import is-even` works from the project or from the home lib, depending on `-g`. After a script install, `scrippo greet` runs the installed script when no local `greet.scrippo` is closer.
+After an install, `@import is-even` and `scrippo greet` work from the project or from anywhere, depending on `-g`. A `greet.scrippo` in or above the current directory is closer than the installed one.
 
-Ship the source. The installer compiles packages on the machine that runs `scrippolib install`.
+Entries that import each other should use relative paths, or sit where an installed file looks first (see [Installing](/installing#what-is-installed)). Do not commit symlinks, submodules, or Git worktrees: the installer rejects a repository that has them.
 
 ## Publish to a registry
 

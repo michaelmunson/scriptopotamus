@@ -21,7 +21,7 @@ Built into the compiler; no install needed. Reference: [docs/pages/docs/standard
 @import config          # or scrippo/config; needs jq
 ```
 
-Importing any of `prt`, `input`, `throw` embeds the shared `_scrippo_*` bash helpers; never call those directly. `config` always means the built-in module, so a user package named `config` cannot be imported by that name. Import a module directly when a script needs only that one, and use `@import scrippo/*` when it needs several. The `scrippo/std...` paths were removed and are a compile error.
+Importing any of `prt`, `input`, `throw` embeds the shared `_scrippo_*` bash helpers; never call those directly. `config` always means the built-in module, so a user file named `config.scrippo` cannot be imported by that name. Import a module directly when a script needs only that one, and use `@import scrippo/*` when it needs several. The `scrippo/std...` paths were removed and are a compile error.
 
 ## io
 

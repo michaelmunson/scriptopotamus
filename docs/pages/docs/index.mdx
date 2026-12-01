@@ -9,7 +9,7 @@ import Link from '@docusaurus/Link';
 
 `scrippo` is a language for shell programs. You write `.scrippo` files with typed variables, indentation-scoped blocks, functions, and commands. The compiler emits bash, then runs it. Imports are resolved at compile time, so a finished script is one bash program with its libraries already inlined.
 
-A script can be a single file you run, a package other files import, or a command tree with usage text and tab completion generated from the same declarations.
+A file can be run, imported by other files, or both, and a command tree gets usage text and tab completion generated from the same declarations.
 
 ```scrippo
 PI<const float>=3.14
@@ -30,7 +30,7 @@ scrippo circumference.scrippo
   <Link to="/installation"><strong>Install the compiler</strong><span>Build scrippo and put it on your PATH.</span></Link>
   <Link to="/getting-started"><strong>Write a first script</strong><span>Compile, check, and run.</span></Link>
   <Link to="/commands"><strong>Commands and arguments</strong><span>Subcommands, options, and usage text.</span></Link>
-  <Link to="/scrippolib"><strong>scrippolib</strong><span>Create, install, and share packages and scripts.</span></Link>
+  <Link to="/scrippolib"><strong>scrippolib</strong><span>Create, install, and share files.</span></Link>
 </div>
 
 ## The manual
@@ -41,7 +41,7 @@ scrippo circumference.scrippo
 
 **scrippolib.** The package manager: [overview and commands](/scrippolib), [installing](/installing), the [registry](/registry), and [publishing](/publishing).
 
-**Packages and scripts.** [Packages](/packages), [scripts](/scripts), [`@info` metadata](/metadata), and [project layout](/layout).
+**Files.** [Creating, running, and importing files](/files), [`@info` metadata](/metadata), and [project layout](/layout).
 
 **Tooling.** [Configuration](/configuration), [shell integration](/shell), [editors](/editors), and the [compilation model](/compilation).
 

@@ -316,8 +316,8 @@ fn env_emits_alias_with_completion() {
 #[test]
 fn shell_package_handoff_is_literal_and_consumed_by_parent() {
     let dir = tempfile::tempdir().unwrap();
-    let package = Path::new(env!("CARGO_MANIFEST_DIR")).join("packages/shell/shell.scrippo");
-    let compiled = scriptopotamus::compile_package(&package, package.parent().unwrap()).unwrap();
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/shell.scrippo");
+    let compiled = scriptopotamus::compile_file(&source).unwrap();
     let package_bash = dir.path().join("shell.bash");
     std::fs::write(&package_bash, compiled).unwrap();
     let hook = Command::new(bin()).arg("--init").output().unwrap();

@@ -359,9 +359,11 @@ local function import_items(typed, quote, import_dir)
     local project = vim.fs.find('.scrippo', { upward = true, type = 'directory', path = import_dir })[1]
     local libs = {}
     if project then
-      libs[#libs + 1] = { dir = project .. '/lib', detail = 'project package' }
+      libs[#libs + 1] = { dir = project .. '/lib', detail = 'project file' }
     end
-    libs[#libs + 1] = { dir = scrippo_home() .. '/lib', detail = 'global package' }
+    libs[#libs + 1] = { dir = scrippo_home() .. '/lib', detail = 'global file' }
+    -- Where global files lived before lib; the compiler still searches it.
+    libs[#libs + 1] = { dir = scrippo_home() .. '/scripts', detail = 'global file' }
     local seen = {}
     for _, lib in ipairs(libs) do
       for _, name in ipairs(library_names(lib.dir)) do
@@ -371,7 +373,7 @@ local function import_items(typed, quote, import_dir)
             label = name,
             kind = 'module',
             detail = lib.detail,
-            doc = 'Import package `' .. name .. '` from `' .. lib.dir .. '`.',
+            doc = 'Import `' .. name .. '` from `' .. lib.dir .. '`.',
             insert = name .. quote,
             sort = '1' .. name,
           }

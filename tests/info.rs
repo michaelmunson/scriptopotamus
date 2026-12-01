@@ -1,4 +1,4 @@
-use scriptopotamus::macros::info::{FileInfo, FileKind, Version};
+use scriptopotamus::macros::info::{FileInfo, Version};
 use scriptopotamus::{compile_file, compile_source, parse};
 use std::path::Path;
 
@@ -33,7 +33,6 @@ fn named_metadata_is_literal_and_emits_no_runtime_code() {
         info.repository.as_deref(),
         Some("https://example.com/hello.git")
     );
-    assert_eq!(info.kind, Some(FileKind::Script));
     assert!(!info.autoload);
     let body = ".hello() -> hello\n";
     let path = Path::new("metadata.scrippo");
@@ -54,12 +53,27 @@ fn metadata_options_are_optional_for_ordinary_files() {
         assert!(info.name.is_none());
         assert!(info.version.is_none());
         assert!(info.autoload);
-        assert!(info.kind.is_none());
     }
-    assert_eq!(
-        metadata("@info\n  --package --autoload enable").kind,
-        Some(FileKind::Package)
-    );
+}
+
+#[test]
+fn old_kind_flags_are_accepted_and_ignored() {
+    let body = ".hello() -> hello\n";
+    let path = Path::new("metadata.scrippo");
+    let plain = compile_source(path, body).unwrap();
+    for header in [
+        "@info\n  --script\n",
+        "@info\n  --package\n",
+        "@info\n  --script --package\n",
+    ] {
+        assert_eq!(
+            compile_source(path, &(header.to_string() + body)).unwrap(),
+            plain,
+            "{header}"
+        );
+    }
+    let info = metadata("@info\n  --package --autoload disable");
+    assert!(!info.autoload);
 }
 
 #[test]
@@ -70,7 +84,6 @@ fn invalid_metadata_reports_source_locations() {
         ("@info\n  --name --script", "requires a value"),
         ("@info\n  --name hello --name hello", "duplicate option"),
         ("@info\n  --script --script", "duplicate option"),
-        ("@info\n  --script --package", "mutually exclusive"),
         ("@info\n  --autoload true", "enable or disable"),
         ("@info\n  --name ../hello", "invalid name"),
         ("@info\n  --name 'bad name'", "invalid name"),

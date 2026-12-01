@@ -197,30 +197,36 @@ fn discover_aliases(dir: &Path) -> Result<Vec<AliasEntry>> {
         discover_directory_aliases(ancestor, &mut entries, &mut names)?;
     }
 
-    if let Ok(scripts_dir) = paths::global_scripts_dir() {
-        if scripts_dir.is_dir() {
-            let mut global = Vec::new();
-            if let Ok(read) = fs::read_dir(&scripts_dir) {
-                for item in read.flatten() {
-                    let path = item.path();
-                    if path.is_file() {
-                        let name = item.file_name();
-                        let name = name.to_string_lossy();
-                        if name.ends_with(".scrippo") || has_scrippo_shebang(&path).unwrap_or(false)
-                        {
-                            global.push(path);
-                        }
-                    }
-                }
-            }
-            global.sort();
-            for path in global {
-                push_script_alias(&mut entries, &mut names, path, Vec::new());
-            }
-        }
+    // Then the files kept by name: the project's lib, then the global directories.
+    let project = paths::local_lib_dir(dir);
+    for library in project.into_iter().chain(paths::global_search_dirs()) {
+        discover_library_aliases(&library, &mut entries, &mut names);
     }
 
     Ok(entries)
+}
+
+fn discover_library_aliases(
+    dir: &Path,
+    entries: &mut Vec<AliasEntry>,
+    names: &mut std::collections::BTreeSet<String>,
+) {
+    let Ok(read) = fs::read_dir(dir) else {
+        return;
+    };
+    let mut files: Vec<PathBuf> = read
+        .flatten()
+        .map(|item| item.path())
+        .filter(|path| {
+            path.is_file()
+                && (path.extension().is_some_and(|ext| ext == "scrippo")
+                    || has_scrippo_shebang(path).unwrap_or(false))
+        })
+        .collect();
+    files.sort();
+    for path in files {
+        push_script_alias(entries, names, path, Vec::new());
+    }
 }
 
 fn discover_directory_aliases(

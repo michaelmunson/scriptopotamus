@@ -36,7 +36,7 @@ A bare name is resolved for you:
 scrippo hello greet ada
 ```
 
-Resolution looks for `hello.scrippo` in the current directory, then in each parent directory, then in `~/.scrippo/scripts`. See [Scripts](/scripts).
+Resolution looks for `hello.scrippo` in the current directory, then in each parent directory, then in the project's `.scrippo/lib` and the global directories. See [Files](/files#run-one).
 
 ## Compile without running
 
@@ -79,9 +79,9 @@ scrippo greet.scrippo
 
 If the file also defines commands, those top-level statements still run first, and then the first argument selects a command. Prefer keeping executable work inside functions and commands so importing the file does not run it. See [Commands](/commands) and [Imports](/imports).
 
-## Start a script with scrippolib
+## Start a file with scrippolib
 
-`scrippolib new script hello` writes a starter `hello.scrippo` like the one above, and `scrippolib new script -g hello` puts it in `~/.scrippo/scripts` so `scrippo hello` finds it from anywhere. `scrippolib` also creates packages and installs other people's. See [scrippolib](/scrippolib).
+`scrippolib new hello` writes a starter `.scrippo/lib/hello.scrippo` in an initialized project, and `scrippolib new -g hello` puts it in `~/.scrippo/lib` so `scrippo hello` finds it from anywhere. `scrippolib` also installs other people's files. See [scrippolib](/scrippolib).
 
 ## When something fails
 

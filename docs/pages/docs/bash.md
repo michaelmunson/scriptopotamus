@@ -55,4 +55,4 @@ Prefer scrippo `if`, `for`, `while`, and `case` for new code. Drop to bash for a
 
 ## Helpers
 
-Imported `.bash` and `.sh` files are prepended to the generated script as raw text. They are not parsed as scrippo. Package installs refuse to compile against bash that lives outside the repository sandbox, aside from the standard library embedded in the compiler.
+Imported `.bash` and `.sh` files are prepended to the generated script as raw text. They are not parsed as scrippo.

@@ -7,7 +7,7 @@ A registry is what `scrippolib install shell` searches. It is a Git repository, 
 
 ## Use a registry
 
-A bare name (letters, digits, `_`, `-`) is looked up in the configured registry. Both kinds are searched, and the entry with that name is installed, whichever kind it is.
+A bare name (letters, digits, `_`, `-`) is looked up in the configured registry, and the entry with that name is installed.
 
 ```bash
 scrippolib install shell
@@ -29,16 +29,11 @@ Settings live in `~/.scrippo/scrippolib.config` (`$SCRIPPO_HOME/scrippolib.confi
 
 ## Layout
 
-The layout is free-form; entries are found by their `@info`, not by path. The default registry uses:
+The layout is free-form; entries are found by their `@info`, not by path.
 
-```
-packages/<name>/<name>.scrippo
-scripts/<name>/<name>.scrippo
-```
+A file is an entry only if it has `@info` with `--name` and `--version`. A registry file without `@info` is invisible to `install`, `info`, and `update`, which is the usual reason for `'<name>' was not found in registry`. The name must match the file stem. Hidden files and directories are skipped.
 
-A file is an entry only if it has `@info` with `--name`, `--version`, and `--package` or `--script`. A registry file without `@info` is invisible to `install`, `info`, and `update`, which is the usual reason for `'<name>' was not found in registry`. The name must match the file stem. Hidden files and directories are skipped.
-
-Installing snapshots the whole registry checkout, so an entry can `@import` another file in the registry by a path relative to itself (`@import ../ai/ai.scrippo`). Write the path from the entry's own directory: `@import ./ai.scrippo` inside `scripts/q/` looks for `scripts/q/ai.scrippo`. A package is compiled on the installer's machine in the usual sandbox, so it may import only files inside the checkout and the standard library.
+Installing snapshots the whole registry checkout, so an entry can `@import` another file in the registry by a path relative to itself (`@import ../ai/ai.scrippo`). Write the path from the entry's own directory: `@import ./ai.scrippo` inside `scripts/q/` looks for `scripts/q/ai.scrippo`.
 
 ## Versions
 
@@ -53,10 +48,9 @@ Registries are not tagged. An entry's version is its `@info --version` on the de
      --name is-even
      --version 1.0.0
      --description "Checks whether an integer is even"
-     --package
    ```
 
-2. Place it in the registry, for example `packages/is-even/is-even.scrippo`.
+2. Place it in the registry, for example `is-even/is-even.scrippo`.
 3. Commit and push to the default branch.
 4. Others run `scrippolib install is-even`.
 

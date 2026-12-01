@@ -61,7 +61,7 @@ Rules for `.()`:
 - With parameters, every invocation that is not some other top-level command goes to `.()`, including an invocation with no arguments.
 - With an empty parameter list, `.()` runs only when there are no arguments. Any word is an unknown command unless it names another top-level command.
 
-A package compiled for install cannot contain `.()`. Put executable root commands in scripts (`@info --script`). A package may still export named commands; they become bash functions the importer can call, and they do not replace the importer's own command dispatch. See [Packages](/packages).
+A file with a root command can still be [imported](/imports#scopes): the root is left out when the importer has its own `.()`, and a scoped import turns it into the scope's body.
 
 ## Help
 
@@ -82,4 +82,4 @@ Import a file's commands under a prefix with `@import file --as .name`. The impo
 
 ## Project command files
 
-`.scrippo/commands.scrippo` is the conventional command tree for a project. With autoload on, each top-level command becomes a shell alias. A legacy layout uses a file named `.scrippo` in the project root for the same role. See [Project layout](/layout) and [Scripts](/scripts).
+`.scrippo/commands.scrippo` is the conventional command tree for a project. With autoload on, each top-level command becomes a shell alias. A legacy layout uses a file named `.scrippo` in the project root for the same role. See [Project layout](/layout) and [Files](/files).

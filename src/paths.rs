@@ -14,7 +14,8 @@ pub fn global_lib_dir() -> Result<PathBuf> {
     Ok(scrippo_home()?.join("lib"))
 }
 
-pub fn global_scripts_dir() -> Result<PathBuf> {
+/// Where global files lived before they shared `lib`. Still searched, never required.
+pub fn legacy_scripts_dir() -> Result<PathBuf> {
     Ok(scrippo_home()?.join("scripts"))
 }
 
@@ -50,7 +51,7 @@ pub fn find_project_scrippo_dir(start: &Path) -> Option<PathBuf> {
     }
 }
 
-/// Local package management requires an explicitly initialized environment.
+/// Keeping files in a project requires an explicitly initialized environment.
 pub fn require_project_scrippo_dir(start: &Path) -> Result<PathBuf> {
     if let Some(directory) = find_project_scrippo_dir(start) {
         return Ok(directory);
@@ -58,7 +59,7 @@ pub fn require_project_scrippo_dir(start: &Path) -> Result<PathBuf> {
     let file = start.join(".scrippo");
     if file.is_file() {
         bail!(
-            "{} is a file; move it to .scrippo/commands.scrippo to use local packages",
+            "{} is a file; move it to .scrippo/commands.scrippo to keep files in this project",
             file.display()
         );
     }
@@ -103,7 +104,7 @@ pub fn project_commands_file(dir: &Path) -> Option<PathBuf> {
     None
 }
 
-pub fn package_file_name(name: &str) -> String {
+pub fn scrippo_file_name(name: &str) -> String {
     let stem = strip_scrippo_ext(name);
     format!("{stem}.scrippo")
 }
@@ -112,8 +113,8 @@ pub fn strip_scrippo_ext(name: &str) -> &str {
     name.strip_suffix(".scrippo").unwrap_or(name)
 }
 
-/// Bare package name: `mylib` (not `./x`, `a/b`, or `file.scrippo`).
-pub fn is_package_name(pattern: &str) -> bool {
+/// A bare name: `mylib` (not `./x`, `a/b`, or `file.scrippo`).
+pub fn is_bare_name(pattern: &str) -> bool {
     if pattern.is_empty() || pattern.contains('/') || pattern.contains('.') {
         return false;
     }
@@ -122,35 +123,68 @@ pub fn is_package_name(pattern: &str) -> bool {
         .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
-pub fn resolve_package(pattern: &str, from: &Path) -> Option<PathBuf> {
-    if !is_package_name(pattern) {
+/// The global directories searched by name, in order.
+pub fn global_search_dirs() -> Vec<PathBuf> {
+    [global_lib_dir(), legacy_scripts_dir()]
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
+/// The directories an `@import <name>` in the file `from` searches, in order.
+///
+/// A file installed by `scrippolib` is a link into a snapshot of its source,
+/// `<.scrippo>/.scrippolib/.../content/source/`. It first sees what came with it in that
+/// snapshot, then the lib of the `.scrippo` directory it was installed into.
+pub fn import_search_dirs(from: &Path) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    let snapshot = from.ancestors().find(|dir| {
+        dir.ends_with("content/source")
+            && dir
+                .components()
+                .any(|part| part.as_os_str() == ".scrippolib")
+    });
+    match snapshot {
+        Some(snapshot) => {
+            dirs.extend(from.parent().map(Path::to_path_buf));
+            dirs.push(snapshot.to_path_buf());
+            dirs.push(snapshot.join("packages"));
+            dirs.push(snapshot.join(".scrippo/lib"));
+            let store = snapshot
+                .ancestors()
+                .find(|dir| dir.file_name().is_some_and(|name| name == ".scrippolib"))
+                .and_then(Path::parent);
+            dirs.extend(store.map(|store| store.join("lib")));
+        }
+        None => dirs.extend(local_lib_dir(from)),
+    }
+    dirs.extend(global_search_dirs());
+    dirs
+}
+
+/// Resolve `@import <name>`: source before compiled `.bash` within each directory.
+pub fn resolve_import(name: &str, from: &Path) -> Option<PathBuf> {
+    if !is_bare_name(name) {
         return None;
     }
-    let file = package_file_name(pattern);
-    if let Some(lib) = local_lib_dir(from) {
-        for path in [lib.join(&file), lib.join(format!("{pattern}.bash"))] {
-            if path.is_file() {
-                return Some(path);
-            }
-        }
-    }
-    if let Ok(lib) = global_lib_dir() {
-        for path in [lib.join(&file), lib.join(format!("{pattern}.bash"))] {
-            if path.is_file() {
-                return Some(path);
-            }
-        }
-    }
-    None
+    import_search_dirs(from)
+        .into_iter()
+        .flat_map(|dir| {
+            [
+                dir.join(scrippo_file_name(name)),
+                dir.join(format!("{name}.bash")),
+            ]
+        })
+        .find(|path| path.is_file())
 }
 
 /// Find `<name>.scrippo` in `start` or the nearest ancestor directory containing it.
 pub fn find_local_script(name: &str, start: &Path) -> Option<PathBuf> {
     let stem = strip_scrippo_ext(name);
-    if !is_package_name(stem) {
+    if !is_bare_name(stem) {
         return None;
     }
-    let file = package_file_name(stem);
+    let file = scrippo_file_name(stem);
     start
         .ancestors()
         .map(|dir| dir.join(&file))
@@ -160,8 +194,9 @@ pub fn find_local_script(name: &str, start: &Path) -> Option<PathBuf> {
 /// Resolve a script argument to a path.
 ///
 /// An existing path is used as given. A bare name (`build`, `build.scrippo`) resolves
-/// to the nearest `<name>.scrippo` in the current directory or a parent directory,
-/// then to a global script in `~/.scrippo/scripts`, so local scripts override global ones.
+/// to the nearest `<name>.scrippo` in the current directory or a parent directory, then
+/// in the project's `.scrippo/lib`, then globally in `~/.scrippo/lib` (and the older
+/// `~/.scrippo/scripts`), so local files override global ones.
 pub fn resolve_script_arg(arg: &Path) -> Result<PathBuf> {
     let bare_name = if arg.components().count() == 1 {
         arg.file_name()
@@ -181,18 +216,18 @@ pub fn resolve_script_arg(arg: &Path) -> Result<PathBuf> {
         bail!("script not found: {}", arg.display());
     };
 
-    if let Ok(cwd) = std::env::current_dir() {
-        if let Some(path) = find_local_script(name, &cwd) {
-            return Ok(path);
-        }
+    let cwd = std::env::current_dir().ok();
+    if let Some(path) = cwd.as_deref().and_then(|cwd| find_local_script(name, cwd)) {
+        return Ok(path);
     }
     if arg.is_file() {
         return Ok(arg.to_path_buf());
     }
 
-    if let Ok(scripts) = global_scripts_dir() {
-        let stem = strip_scrippo_ext(name);
-        for candidate in [scripts.join(package_file_name(name)), scripts.join(stem)] {
+    let stem = strip_scrippo_ext(name);
+    let project = cwd.as_deref().and_then(local_lib_dir);
+    for dir in project.into_iter().chain(global_search_dirs()) {
+        for candidate in [dir.join(scrippo_file_name(name)), dir.join(stem)] {
             if candidate.is_file() {
                 return Ok(candidate);
             }
@@ -227,11 +262,4 @@ pub fn validate_name(name: &str) -> Result<String> {
         bail!("invalid name '{stem}' (use letters, digits, _ or -; start with a letter or _)");
     }
     Ok(stem.to_string())
-}
-
-/// What a package-management entry is: a package or a script.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NewKind {
-    Package,
-    Script,
 }

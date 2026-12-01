@@ -16,7 +16,7 @@
   [--env] |
   #? Emit completion candidates for <file>; [args] are the words typed so far
   [--complete]
-  #? Script to run (or a name in ~/.scrippo/scripts), or the value for the mode flags
+  #? Script to run (a path, or the name of a .scrippo file), or the value for the mode flags
   [file]
   #? Passed through to the script
   *args

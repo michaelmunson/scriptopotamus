@@ -48,11 +48,10 @@ const sidebars = {
     },
     {
       type: 'category',
-      label: 'Packages and scripts',
+      label: 'Files',
       collapsed: false,
       items: [
-        'packages',
-        'scripts',
+        'files',
         'metadata',
         'layout',
       ],
