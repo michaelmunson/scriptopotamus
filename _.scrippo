@@ -26,6 +26,8 @@
 		if ! $answer
 			throw 1 "Push Aborted"
 		git push
+		git tag $new_version
+
 	.set(version<str>)
 		if $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$
 			cargo set-version $version
@@ -55,3 +57,5 @@
 		make sudo-install
 	else
 		make install
+
+
