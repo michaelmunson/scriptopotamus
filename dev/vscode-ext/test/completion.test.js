@@ -46,7 +46,7 @@ test('macros complete after @', () => {
   const found = at(SOURCE, '  @im');
   assert.equal(found.from, 3);
   assert.deepEqual(found.items.map((i) => i.label), ['inherit', 'usage', 'hook', 'import', 'info']);
-  assert.equal(found.items.find((item) => item.label === 'import').insertText, 'import ${1:scrippo/std}');
+  assert.equal(found.items.find((item) => item.label === 'import').insertText, 'import ${1:scrippo/*}');
   const defined = ['@say()', '  -> "hi"', '@'];
   assert.deepEqual(labels(defined.slice(0, 2), defined[2]), ['inherit', 'usage', 'hook', 'import', 'info']);
   assert.notDeepEqual(labels(SOURCE, 'user@ho'), ['import']);
@@ -86,11 +86,11 @@ test('function flags complete after a call', () => {
   assert.deepEqual(labels(SOURCE, 'circumference --'), ['--diameter', '--radius', '--verbose']);
   assert.deepEqual(labels(SOURCE, 'x=$(circumference --verbose -'), ['--diameter', '--radius']);
   assert.deepEqual(labels(SOURCE, 'input "Pick" --'), []);
-  assert.deepEqual(labels(['@import scrippo/std/io'], 'input "Pick" --'), ['-v', '--select', '--multi', '--confirm']);
+  assert.deepEqual(labels(['@import scrippo/io'], 'input "Pick" --'), ['-v', '--select', '--multi', '--confirm']);
   assert.deepEqual(labels(['@import scrippo/io'], 'prt -'), ['-s', '--style', '-j', '--join', '-n']);
-  assert.deepEqual(labels(['@import scrippo/std/types'], 'list --'), ['--join', '--length', '--reverse', '--contains']);
-  assert.deepEqual(labels(['@import scrippo/std/types'], 'dict --'), ['--keys', '--values', '--length', '--contains']);
-  assert.deepEqual(labels(['@import scrippo/std/types'], 'str --'), ['--length', '--split', '--reverse', '--contains']);
+  assert.deepEqual(labels(['@import scrippo/types'], 'list --'), ['--join', '--length', '--reverse', '--contains']);
+  assert.deepEqual(labels(['@import scrippo/types'], 'dict --'), ['--keys', '--values', '--length', '--contains']);
+  assert.deepEqual(labels(['@import scrippo/types'], 'str --'), ['--length', '--split', '--reverse', '--contains']);
   assert.deepEqual(labels(SOURCE, 'unknown --'), []);
   assert.equal(at(SOURCE, 'circumference 3'), null);
 });
@@ -108,14 +108,15 @@ test('statements complete keywords, functions, and variables', () => {
 
 test('stdlib functions complete only after their package is imported', () => {
   assert.ok(!labels(SOURCE, 'pr').includes('prt'));
-  const all = labels(['@import scrippo/std'], 'pr');
+  const all = labels(['@import scrippo/*'], 'pr');
   assert.ok(all.includes('prt') && all.includes('throw') && all.includes('input'));
   assert.ok(all.includes('list') && all.includes('dict') && all.includes('str') && all.includes('here'));
-  const io = labels(['@import scrippo/std/io'], 't');
+  const io = labels(['@import scrippo/io'], 't');
   assert.ok(io.includes('throw') && io.includes('prt') && !io.includes('list') && !io.includes('here'));
   const types = labels(['@import "scrippo/types" # types only'], 'l');
   assert.ok(types.includes('list') && !types.includes('prt') && !types.includes('here'));
-  const nested = labels(['f()', '  @import scrippo/std'], '  pr');
+  assert.ok(!labels(['@import scrippo/std'], 'pr').includes('prt'));
+  const nested = labels(['f()', '  @import scrippo/*'], '  pr');
   assert.ok(!nested.includes('prt'));
 });
 
@@ -126,18 +127,14 @@ test('packages complete after @import', () => {
     found.items.filter((item) => item.detail !== 'local file').map((item) => item.label),
     [
       'shell',
-      'scrippo/std',
-      'scrippo/std/io',
-      'scrippo/std/types',
-      'scrippo/std/path',
+      'scrippo/*',
       'scrippo/io',
       'scrippo/types',
       'scrippo/path',
       'config',
-      'scrippo/*',
     ],
   );
-  assert.equal(at(SOURCE, '@import scrippo/std/').from, '@import '.length);
+  assert.equal(at(SOURCE, '@import scrippo/').from, '@import '.length);
   assert.equal(at(SOURCE, '@import "scrippo/io').items.find((item) => item.label === 'scrippo/io').insertText, 'scrippo/io"');
 });
 
@@ -169,7 +166,7 @@ test('local .scrippo files complete after @import', () => {
     );
     assert.deepEqual(labels([], '@import util', [], { importDir: dir }), ['./util.scrippo']);
     assert.ok(labels([], '@import ', [], { importDir: dir }).includes('./util.scrippo'));
-    assert.ok(labels([], '@import ', [], { importDir: dir }).includes('scrippo/std'));
+    assert.ok(labels([], '@import ', [], { importDir: dir }).includes('scrippo/*'));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

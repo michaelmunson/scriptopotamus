@@ -1,4 +1,4 @@
-@import scrippo/std
+@import scrippo/*
 @import "./fs.scrippo" --as .fs
 @import "./stdlib.scrippo" --as .stdlib
 #? hello world function

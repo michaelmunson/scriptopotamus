@@ -47,7 +47,7 @@ Typical combinations:
 
 ```scrippo
 #! /usr/bin/env scrippo
-@import scrippo/std
+@import scrippo/*
 
 PI<const float>=3.14
 items<list>=(a b c)

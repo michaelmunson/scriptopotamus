@@ -30,7 +30,7 @@ Reference: [docs/pages/docs](../../../../docs/pages/docs/) (`imports.md`, `packa
 ## Imports
 
 ```scrippo
-@import scrippo/std               # built-in stdlib (see ../stdlib/SKILL.md)
+@import scrippo/*                 # built-in stdlib (see ../stdlib/SKILL.md)
 @import mylib                     # package: .scrippo/lib then ~/.scrippo/lib
 @import ./relative.scrippo        # relative to the importing file, not cwd
 @import ~/scripts/utils.scrippo   # ~/ expands from HOME

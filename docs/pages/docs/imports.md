@@ -6,7 +6,7 @@ description: Compile-time @import of the standard library, packages, files, and 
 `@import` copies another program into the file being compiled. There is no runtime loader. By the time bash runs, every imported function and command is already in the script.
 
 ```scrippo
-@import scrippo/std
+@import scrippo/*
 @import mylib
 @import ./relative.scrippo
 @import ~/scripts/utils.scrippo
@@ -26,15 +26,17 @@ A scope name starts with a letter or `_` and may contain digits, `_`, and `-`. A
 
 These paths are built into the compiler:
 
-| Path | Also accepted |
+| Path | Provides |
 | --- | --- |
-| `scrippo/std` | `scrippo/std.scrippo`, `scrippo/*`, `scrippo/std/*` |
-| `scrippo/std/io` | `scrippo/io`, `scrippo/std/io.scrippo` |
-| `scrippo/std/types` | `scrippo/types`, `scrippo/std/types.scrippo` |
-| `scrippo/std/path` | `scrippo/path`, `scrippo/std/path.scrippo` |
-| `config` | `scrippo/config`, `scrippo/std/config`, `scrippo/std/config.scrippo` |
+| `scrippo/io` | `throw`, `prt`, `input` |
+| `scrippo/types` | `list`, `dict`, `str` |
+| `scrippo/path` | `here` |
+| `scrippo/config` or `config` | `config` |
+| `scrippo/*` | `scrippo/io`, `scrippo/types`, and `scrippo/path`, in that order |
 
-`scrippo/std` is io, then types, then path. `config` is not part of `scrippo/std`; import it by name. It always refers to the built-in module, so a package called `config` cannot be imported by that name. The helpers are documented in [Standard library](/standard-library).
+`scrippo/*` does not include `config`; import it by name. `config` always refers to the built-in module, so a package called `config` cannot be imported by that name. The helpers are documented in [Standard library](/standard-library).
+
+The `scrippo/std` paths (`scrippo/std`, `scrippo/std/io`, `scrippo/std/*`, and the rest of that prefix) were removed. Importing one is a compile error that names the replacements: use `scrippo/*` in place of `scrippo/std`, and drop `std/` from a module path, so `scrippo/std/io` becomes `scrippo/io`.
 
 ## Packages
 

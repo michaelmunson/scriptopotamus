@@ -36,7 +36,7 @@ Completion is context aware and understands the buffer you are editing:
 | `$` / `${` | parameters and variables in scope |
 | `$--` | options of the enclosing command or function |
 | `name<` / `param<` | `const`, `int`, `float`, `str`, `bool`, `list`, `dict`, `any` |
-| `@import ` | `scrippo/std/*`, project / global packages, local `.scrippo` files |
+| `@import ` | `scrippo/*` and the other built-in modules, project / global packages, local `.scrippo` files |
 | `@import x --` / `--as ` | `--as`, `.command` / function scope |
 | `cmd <tab>` | nested sub-commands |
 | `cmd --` | options of that command or function (including `prt`, `input`, ... from the std library) |

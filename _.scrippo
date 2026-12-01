@@ -1,5 +1,5 @@
 #! /usr/bin/env scrippo
-@import scrippo/std
+@import scrippo/*
 @import "./docs/examples/demo/demo.scrippo" --as .demo
 
 .version()
@@ -35,11 +35,11 @@
 .build()
 	make build
 	make build-extension
+
 .install(
 	[--sudo]
-	[--extension [--only]]
 )
-	if $extension
+	.extension()
 		path_to_ext="./dev/vscode-ext/scriptopotamus.vsix"
 		make build-extension
 		if code --install-extension $path_to_ext 2> /dev/null
@@ -50,8 +50,7 @@
 			prt -s green "Cursor Extension Installed"
 		else
 			prt -s red "Failed to install Cursor Extension"
-		if $only
-			return 0
+
 	if $sudo
 		make sudo-install
 	else

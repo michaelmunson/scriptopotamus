@@ -18,12 +18,12 @@ scrippo docs/examples/tour.scrippo values
 
 ```scrippo
 #! /usr/bin/env scrippo
-@import scrippo/std
+@import scrippo/*
 @import config
 @import "./demo/fs.scrippo" --as .fs
 ```
 
-`scrippo/std` brings in `prt`, `input`, `throw`, `list`, `dict`, `str`, and `here`. `config` is a separate module and needs `jq`. The last line imports another script under a scope: its commands become `fs get-path ...`. Paths are relative to the file that contains the import. See [Imports](/imports).
+`scrippo/*` brings in `prt`, `input`, `throw`, `list`, `dict`, `str`, and `here`. `config` is a separate module and needs `jq`. The last line imports another script under a scope: its commands become `fs get-path ...`. Paths are relative to the file that contains the import. See [Imports](/imports).
 
 ```bash
 scrippo docs/examples/tour.scrippo fs get-path abs .
@@ -422,7 +422,7 @@ Nested commands are invoked as extra words: `math add`, not `math.add`.
 ## imports.scrippo
 
 ```scrippo
-@import scrippo/std
+@import scrippo/*
 
 prt -s green "hello from stdlib" -s red "hello from imports"
 
@@ -431,7 +431,7 @@ myls<list>=(1 2 3 4)
 list (1 2 3 4) --join "."
 ```
 
-`@import scrippo/std` pulls in `prt`, `input`, `throw`, `list`, `dict`, `str`, and `here`. `prt -s` colors the following argument. The `list (1 2 3 4)` line is copied through as bash; bash does not accept those parentheses as an argument, so execution stops there. Build a list with `items<list>=(1 2 3 4)` and index it with `$items[0]`. `str` takes one string, so `str "1.2.3.4" --split "."` is the helper that matches a single positional.
+`@import scrippo/*` pulls in `prt`, `input`, `throw`, `list`, `dict`, `str`, and `here`. `prt -s` colors the following argument. The `list (1 2 3 4)` line is copied through as bash; bash does not accept those parentheses as an argument, so execution stops there. Build a list with `items<list>=(1 2 3 4)` and index it with `$items[0]`. `str` takes one string, so `str "1.2.3.4" --split "."` is the helper that matches a single positional.
 
 ## demo/
 

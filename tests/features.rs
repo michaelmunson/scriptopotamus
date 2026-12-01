@@ -223,7 +223,7 @@ fn rest_takes_everything_after_the_last_positional_verbatim() {
 #[test]
 fn type_helpers_follow_refs() {
     let src = r#"
-@import scrippo/std/types
+@import scrippo/types
 mylist<list>=(a b c)
 list --length mylist
 list --join "." mylist
@@ -256,7 +256,7 @@ str mystr
 #[test]
 fn type_helpers_reverse_and_contain() {
     let src = r#"
-@import scrippo/std/types
+@import scrippo/types
 mylist<list>=(a b c)
 list --reverse mylist
 list mylist --contains b
@@ -299,7 +299,7 @@ dict --contains stars "*"
 #[test]
 fn ref_binds_empty_lists_and_the_parameter_name() {
     let src = r#"
-@import scrippo/std/types
+@import scrippo/types
 empty<list>=()
 list --length empty
 array<list>=(a b c)

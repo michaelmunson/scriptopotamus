@@ -1,4 +1,4 @@
-@import scrippo/std
+@import scrippo/*
 
 prt -s green "hello from stdlib" -s red "hello from imports"
 # throw 0 "done"

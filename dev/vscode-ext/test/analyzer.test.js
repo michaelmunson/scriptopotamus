@@ -324,7 +324,7 @@ test('macro definitions are errors and built-in macros still parse', () => {
     const diagnostics = analyze(source).diagnostics;
     assert.ok(diagnostics.some((item) => item.code === 'macro-definition' && item.severity === 'error'), source);
   }
-  assert.deepEqual(analyze('@import scrippo/std\n').diagnostics, []);
+  assert.deepEqual(analyze('@import scrippo/*\n').diagnostics, []);
 });
 
 test('hooks parse, take a body, and are placed correctly', () => {

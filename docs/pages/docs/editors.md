@@ -56,7 +56,7 @@ Completion depends on where the cursor is:
 | `$` / `${` | Parameters and variables in scope |
 | `$--` | Options of the enclosing command or function |
 | `name<` | `const`, `int`, `float`, `str`, `bool`, `list`, `dict`, `any` |
-| `@import ` | `scrippo/std/*`, project and global packages, local `.scrippo` files |
+| `@import ` | `scrippo/*` and the other built-in modules, project and global packages, local `.scrippo` files |
 | `@import x --` | `--as` and scope names |
 | After a command name | Nested commands |
 | After a command and `--` | That command's options, including `prt` and `input` when imported |

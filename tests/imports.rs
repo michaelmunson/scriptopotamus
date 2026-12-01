@@ -1,5 +1,6 @@
+use scriptopotamus::compile_source;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use tempfile::TempDir;
 
@@ -170,5 +171,42 @@ fn missing_home_files_and_globs_report_the_expanded_path() {
         let error = String::from_utf8_lossy(&output.stderr);
         assert!(error.contains(message), "{error}");
         assert!(error.contains(&expanded.display().to_string()), "{error}");
+    }
+}
+
+#[test]
+fn builtin_modules_import_by_package_name_or_star() {
+    for path in [
+        "scrippo/*",
+        "scrippo/io",
+        "scrippo/types",
+        "scrippo/path",
+        "scrippo/config",
+        "config",
+    ] {
+        let source = format!("@import {path}\n");
+        assert!(
+            compile_source(Path::new("builtin.scrippo"), &source).is_ok(),
+            "{path}"
+        );
+    }
+}
+
+#[test]
+fn removed_std_paths_name_their_replacement() {
+    for path in [
+        "scrippo/std",
+        "scrippo/std.scrippo",
+        "scrippo/std/*",
+        "scrippo/std/io",
+        "scrippo/std/types.scrippo",
+        "\"scrippo/std/config\"",
+    ] {
+        let source = format!("@import {path}\n");
+        let error = compile_source(Path::new("removed.scrippo"), &source)
+            .expect_err(path)
+            .to_string();
+        assert!(error.contains("was removed"), "{path}: {error}");
+        assert!(error.contains("scrippo/*"), "{path}: {error}");
     }
 }

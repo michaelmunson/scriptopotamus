@@ -1,5 +1,5 @@
 #! /usr/bin/env scrippo
-@import scrippo/std
+@import scrippo/*
 @import config
 @import "./demo/fs.scrippo" --as .fs
 

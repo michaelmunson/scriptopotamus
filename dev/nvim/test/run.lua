@@ -62,7 +62,7 @@ end
 do
   open({
     '#!/usr/bin/env scrippo',
-    '@import scrippo/std',
+    '@import scrippo/*',
     '@import "./x.scrippo" --as .demo',
     '#? documented',
     '# plain comment',
@@ -166,7 +166,7 @@ local function has(list, value)
 end
 
 local SCRIPT = {
-  '@import scrippo/std/io',
+  '@import scrippo/io',
   'LIMIT<const int>=10',
   'greeting="hi"',
   'say_hi()',
@@ -227,13 +227,13 @@ do
   eq('no type after type', #labels(r), 0)
 
   r = at(with_line('@import scrippo/'))
-  check('import packages', r and has(labels(r), 'scrippo/std') and has(labels(r), 'scrippo/std/io'), vim.inspect(labels(r)))
+  check('import packages', r and has(labels(r), 'scrippo/*') and has(labels(r), 'scrippo/io') and not has(labels(r), 'scrippo/std'), vim.inspect(labels(r)))
   eq('import start', r.start, #'@import ')
 
-  r = at(with_line('@import "scrippo/std/io" --'))
+  r = at(with_line('@import "scrippo/io" --'))
   eq('import --as', labels(r), { '--as' })
 
-  r = at(with_line('@import scrippo/std --as '))
+  r = at(with_line('@import scrippo/* --as '))
   check('import scope', r and has(labels(r), '.command'), vim.inspect(labels(r)))
 
   r = at(with_line(''))

@@ -14,14 +14,14 @@ Built into the compiler; no install needed. Reference: [docs/pages/docs/standard
 ## Importing
 
 ```scrippo
-@import scrippo/std          # io + types + path (NOT config)
-@import scrippo/std/io       # prt, input, throw
-@import scrippo/std/types    # list, dict, str
-@import scrippo/std/path     # here
-@import config               # separate; needs jq
+@import scrippo/*       # io + types + path (NOT config)
+@import scrippo/io      # prt, input, throw
+@import scrippo/types   # list, dict, str
+@import scrippo/path    # here
+@import config          # or scrippo/config; needs jq
 ```
 
-Importing any of `prt`, `input`, `throw` embeds the shared `_scrippo_*` bash helpers; never call those directly. `config` always means the built-in module, so a user package named `config` cannot be imported by that name. Prefer `@import scrippo/std` for scripts that print, prompt, or touch paths.
+Importing any of `prt`, `input`, `throw` embeds the shared `_scrippo_*` bash helpers; never call those directly. `config` always means the built-in module, so a user package named `config` cannot be imported by that name. Import a module directly when a script needs only that one, and use `@import scrippo/*` when it needs several. The `scrippo/std...` paths were removed and are a compile error.
 
 ## io
 
@@ -92,7 +92,7 @@ It uses `_SCRIPPO_FILE` (set by `scrippo`) or `BASH_SOURCE`, then `realpath`. Ru
 
 ## config
 
-JSON config via `jq`. `@import config` (not in `scrippo/std`).
+JSON config via `jq`. `@import config` (not in `scrippo/*`).
 
 | Call | Effect |
 |------|--------|

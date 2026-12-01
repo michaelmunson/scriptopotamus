@@ -56,7 +56,7 @@ test('compiles the simple example', { skip }, async () => {
 });
 
 test('@import resolves stdlib and reports duplicate commands', { skip }, async () => {
-  const ok = await run(['@import scrippo/std', 'prt -s green "hi"']);
+  const ok = await run(['@import scrippo/*', 'prt -s green "hi"']);
   assert.equal(ok.ok, true, ok.stderr);
   assert.match(ok.stdout, /function prt/);
   const importDir = fs.mkdtempSync(path.join(os.tmpdir(), 'scrippo-dup-'));

@@ -104,7 +104,7 @@ local function function_items(analysis)
     items[#items + 1] = {
       label = name,
       kind = 'function',
-      detail = 'scrippo/std/' .. builtin.pkg,
+      detail = 'scrippo/' .. builtin.pkg,
       doc = codeblock(builtin.signature) .. '\n\n' .. builtin.description,
       snippet = builtin.snippet,
     }

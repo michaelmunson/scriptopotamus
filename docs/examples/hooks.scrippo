@@ -1,4 +1,4 @@
-@import scrippo/std
+@import scrippo/*
 
 @hook exec
      -> exited with $CODE

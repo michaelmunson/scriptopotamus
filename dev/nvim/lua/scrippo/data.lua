@@ -3,49 +3,49 @@ local M = {}
 M.BUILTINS = {
   throw = {
     signature = 'throw(code<int> msg...)',
-    description = 'Exits with `code`, printing `msg` as a red error message. From `@import scrippo/std/io`.',
+    description = 'Exits with `code`, printing `msg` as a red error message. From `@import scrippo/io`.',
     snippet = 'throw ${1:1} "${2:message}"',
     flags = {},
     pkg = 'io',
   },
   prt = {
     signature = 'prt(\n  msg...\n  [-s / --style<str>...]\n  [-j / --join<str>]\n  [-n]\n)',
-    description = 'Echo with style. Each `-s` styles only the message that follows it. Messages are joined by a space, or by `-j`. From `@import scrippo/std/io`.',
+    description = 'Echo with style. Each `-s` styles only the message that follows it. Messages are joined by a space, or by `-j`. From `@import scrippo/io`.',
     snippet = 'prt "${1:message}"',
     flags = { '-s', '--style', '-j', '--join', '-n' },
     pkg = 'io',
   },
   input = {
     signature = 'input(\n  prompt\n  -v<str>\n  [\n    --select<str>...\n    [--multi]\n  ] | [\n    --confirm\n  ]\n)',
-    description = 'Styled prompt for text, an arrow-key selection (`--multi` for checkboxes), or a y/n confirmation. Stores the answer in `-v`. From `@import scrippo/std/io`.',
+    description = 'Styled prompt for text, an arrow-key selection (`--multi` for checkboxes), or a y/n confirmation. Stores the answer in `-v`. From `@import scrippo/io`.',
     snippet = 'input "${1:prompt}" -v ${2:answer}',
     flags = { '-v', '--select', '--multi', '--confirm' },
     pkg = 'io',
   },
   list = {
     signature = 'list(\n  array<list>\n  [--join<str>]\n  [--length]\n)',
-    description = 'Prints a list, joins it with `--join`, or prints its length. From `@import scrippo/std/types`.',
+    description = 'Prints a list, joins it with `--join`, or prints its length. From `@import scrippo/types`.',
     snippet = 'list $${1:array}',
     flags = { '--join', '--length' },
     pkg = 'types',
   },
   dict = {
     signature = 'dict(\n  dict<dict>\n  [--keys]\n  [--values]\n  [--length]\n)',
-    description = 'Prints a dict, or its keys, values, or length. From `@import scrippo/std/types`.',
+    description = 'Prints a dict, or its keys, values, or length. From `@import scrippo/types`.',
     snippet = 'dict $${1:dict}',
     flags = { '--keys', '--values', '--length' },
     pkg = 'types',
   },
   str = {
     signature = 'str(\n  string<str>\n  [--length]\n  [--split<str>]\n)',
-    description = 'Prints a string, its length, or the parts from splitting on `--split`. From `@import scrippo/std/types`.',
+    description = 'Prints a string, its length, or the parts from splitting on `--split`. From `@import scrippo/types`.',
     snippet = 'str "${1:text}"',
     flags = { '--length', '--split' },
     pkg = 'types',
   },
   here = {
     signature = 'here(\n  [--file]\n  [--rel]\n)',
-    description = 'Script directory, or script path with `--file`. With `--rel`, the result is relative to the calling directory. From `@import scrippo/std/path`.',
+    description = 'Script directory, or script path with `--file`. With `--rel`, the result is relative to the calling directory. From `@import scrippo/path`.',
     snippet = 'here',
     flags = { '--file', '--rel' },
     pkg = 'path',
@@ -71,9 +71,9 @@ M.BUILTINS = {
   },
   import = {
     signature = '@import path [--as .command|function]',
-    description = 'Inlines another scrippo or bash file, or a standard library (`scrippo/std`, `scrippo/std/io`, `scrippo/std/types`, `scrippo/std/path`). Relative paths and globs resolve from the importing file. Each file is imported once per scope. Local package management requires an environment created with bare `scrippo -i`; global storage is searched separately and never counts as a project. Use `--as .command` or `--as function` to wrap the imported script.',
+    description = 'Inlines another scrippo or bash file, or a standard library (`scrippo/*`, `scrippo/io`, `scrippo/types`, `scrippo/path`). Relative paths and globs resolve from the importing file. Each file is imported once per scope. Local package management requires an environment created with bare `scrippo -i`; global storage is searched separately and never counts as a project. Use `--as .command` or `--as function` to wrap the imported script.',
     macro = true,
-    snippet = 'import ${1:scrippo/std}',
+    snippet = 'import ${1:scrippo/*}',
     flags = {},
   },
   info = {
@@ -119,36 +119,20 @@ M.TYPES = {
 M.TYPE_NAMES = { 'int', 'float', 'str', 'bool', 'list', 'dict', 'any' }
 
 M.PACKAGES = {
-  { path = 'scrippo/std', detail = 'io, types, path', description = 'The whole standard library.' },
-  { path = 'scrippo/std/io', detail = 'throw, prt, input', description = 'Styled printing, prompts, and throw.' },
-  { path = 'scrippo/std/types', detail = 'list, dict, str', description = 'List, dict, and string helpers.' },
-  { path = 'scrippo/std/path', detail = 'here', description = 'The running script directory or file.' },
-  { path = 'scrippo/io', detail = 'scrippo/std/io', description = 'Alias of `scrippo/std/io`.' },
-  { path = 'scrippo/types', detail = 'scrippo/std/types', description = 'Alias of `scrippo/std/types`.' },
-  { path = 'scrippo/path', detail = 'scrippo/std/path', description = 'Alias of `scrippo/std/path`.' },
+  { path = 'scrippo/*', detail = 'io, types, path', description = 'The io, types, and path modules.' },
+  { path = 'scrippo/io', detail = 'throw, prt, input', description = 'Styled printing, prompts, and throw.' },
+  { path = 'scrippo/types', detail = 'list, dict, str', description = 'List, dict, and string helpers.' },
+  { path = 'scrippo/path', detail = 'here', description = 'The running script directory or file.' },
   { path = 'config', detail = 'config', description = 'Read and write a JSON config file.' },
-  { path = 'scrippo/*', detail = 'io, types, path', description = 'Every standard library module.' },
 }
 
-local ALL = { 'io', 'types', 'path' }
 M.PACKAGE_MODULES = {
-  ['scrippo/std'] = ALL,
-  ['scrippo/std.scrippo'] = ALL,
-  ['scrippo/*'] = ALL,
-  ['scrippo/std/*'] = ALL,
-  ['scrippo/std/io'] = { 'io' },
+  ['scrippo/*'] = { 'io', 'types', 'path' },
   ['scrippo/io'] = { 'io' },
-  ['scrippo/std/io.scrippo'] = { 'io' },
-  ['scrippo/std/types'] = { 'types' },
   ['scrippo/types'] = { 'types' },
-  ['scrippo/std/types.scrippo'] = { 'types' },
-  ['scrippo/std/path'] = { 'path' },
   ['scrippo/path'] = { 'path' },
-  ['scrippo/std/path.scrippo'] = { 'path' },
   ['config'] = { 'config' },
   ['scrippo/config'] = { 'config' },
-  ['scrippo/std/config'] = { 'config' },
-  ['scrippo/std/config.scrippo'] = { 'config' },
 }
 
 --- Path argument of an `@import` line (first word, quotes removed).
