@@ -99,7 +99,7 @@ Use something somebody else published:
 
 ```bash
 scrippolib install shell              # a registry name
-scrippolib install -g ai              # available as `scrippo ai` everywhere
+scrippolib install -g llm             # available as `scrippo llm` everywhere
 scrippolib update                     # later, pick up new versions
 ```
 

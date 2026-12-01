@@ -12,7 +12,7 @@ A bare name (letters, digits, `_`, `-`) is looked up in the configured registry,
 ```bash
 scrippolib install shell
 scrippolib info shell                 # what the registry has, before installing
-scrippolib install -g ai
+scrippolib install -g llm
 ```
 
 If a directory with the same name exists in the current directory, `scrippolib` asks you to write `./name` when you mean the directory.
@@ -33,7 +33,7 @@ The layout is free-form; entries are found by their `@info`, not by path.
 
 A file is an entry only if it has `@info` with `--name` and `--version`. A registry file without `@info` is invisible to `install`, `info`, and `update`, which is the usual reason for `'<name>' was not found in registry`. The name must match the file stem. Hidden files and directories are skipped.
 
-Installing snapshots the whole registry checkout, so an entry can `@import` another file in the registry by a path relative to itself (`@import ../ai/ai.scrippo`). Write the path from the entry's own directory: `@import ./ai.scrippo` inside `scripts/q/` looks for `scripts/q/ai.scrippo`.
+Installing snapshots the whole registry checkout, so an entry can `@import` another file in the registry by a path relative to itself (`@import ../llm/llm.scrippo`). Write the path from the entry's own directory: `@import ./llm.scrippo` inside `scripts/q/` looks for `scripts/q/llm.scrippo`.
 
 ## Versions
 

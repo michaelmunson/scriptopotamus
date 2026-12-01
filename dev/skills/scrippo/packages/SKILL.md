@@ -146,7 +146,7 @@ Top level of an installable file only, no arguments. Each runs as a small script
 2. set each entry's `--version`, then `git tag vX.Y.Z && git push origin HEAD --tags`
 3. consumers run `scrippolib install <git-url>`
 
-For bare-name installs, commit the file to a registry's default branch (any layout) and raise `--version` to ship changes; registries are not tagged. Inside a registry, import siblings with paths relative to the entry (`@import ../ai/ai.scrippo`). A file without `--name` and `--version` is invisible to `install`/`info`/`update` ("not found in registry"). Never commit symlinks, submodules or Git worktrees into an installable repo.
+For bare-name installs, commit the file to a registry's default branch (any layout) and raise `--version` to ship changes; registries are not tagged. Inside a registry, import siblings with paths relative to the entry (`@import ../llm/llm.scrippo`). A file without `--name` and `--version` is invisible to `install`/`info`/`update` ("not found in registry"). Never commit symlinks, submodules or Git worktrees into an installable repo.
 
 ## Workflows
 
