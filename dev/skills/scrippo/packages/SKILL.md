@@ -122,8 +122,8 @@ bloat configure [registry=<url>] [editor=<command>]
 * a Git URL or directory installs **every** `.scrippo` file whose top `@info` has `--name` and `--version`; the others are support files and skipped. Names must be unique within a source
 * one source is one install: its entries share a version and update together
 * Git sources use the highest stable `MAJOR.MINOR.PATCH` tag (with or without `v`), `--tag` pins one; every entry's `@info --version` must equal the tag; registries/directories use `@info --version`
-* the whole source tree is kept and `<name>.scrippo` is a relative symlink into it, so relative imports and `here` work
-* install parses entries but does not compile them; imports resolve when the file is used. An installed file's bare imports look in its own directory, the source root, `packages/` and `.scrippo/lib/` of the source before the lib and global directories
+* install keeps compiled Bash, the original entry, and files reached within the staged source through `@import`, including nested imports, globs, and install hook imports. The lib's `<name>.scrippo` symlink points into that bundle
+* use `@import` for files to include in the bundle. Scripts or their callers supply files opened at runtime. Bare imports look in the file's directory, source root, `packages/`, `.scrippo/lib/`, and a source directory named after the import, then the install scope's lib and global directories
 * symlinks and submodules in a source are rejected; existing files are never overwritten (`install` points to `update`); failed installs roll back
 * files you create with `new` are not installs; remove them with `bloat delete`
 * installs in the previous store, including the separate package and script layouts, still work and move to `.bloat/installs` on update
@@ -138,7 +138,7 @@ bloat configure [registry=<url>] [editor=<command>]
   -> "finished"
 ```
 
-Top level of an installable file only, no arguments. Each runs as a small script made of the file's `@import` lines plus the hook body, with the source snapshot as cwd and `_SCRIPPO_FILE` set. The file's own functions, commands, and variables are not available. Left out of the compiled output.
+Top level of an installable file only, no arguments. Each runs as a small script made of the file's top-level `@import` lines plus the hook body, with the bundled source root as cwd and `_SCRIPPO_FILE` set. The file's own functions, commands, and variables are not available. Left out of the entry's compiled output.
 
 ### Publishing
 

@@ -14,7 +14,7 @@ description: How a .scrippo file becomes bash, and what the generated program co
 5. **Emit.** The tree becomes bash. Parameter binding, type tests, usage text, and command dispatch are generated.
 6. **Run.** The bash is written to a temporary executable. `_SCRIPPO_FILE` is the source path. The script's arguments are passed through. A non-zero status from bash becomes scrippo's status. The temp file is removed after the process exits.
 
-Libraries compiled during install skip the run step. They also skip command dispatch and the automatic top-level `--help`. A library that contains `.()` is rejected.
+Bloat uses this same pipeline through emission during install. The stored Bash includes command dispatch and usage for the entry.
 
 ## The bash file
 
@@ -34,9 +34,9 @@ These checks see the text of the value. They do not track types through bash ari
 
 Math values, the ones with spaces around `+ - * / %`, become `$(bc <<< "...")`. `$name[index]` becomes `${name[index]}`. `$--flag` becomes the option variable. The rest of a bash line is unchanged.
 
-## Install sandbox
+## Installation
 
-`bloat install` does not compile what it installs. `@hook pre-install` and `@hook post-install` blocks are compiled on their own and run before and after publication.
+`bloat install` compiles and syntax-checks the entry's Bash, then bundles it with the entry's source and its source imports. `@hook pre-install` and `@hook post-install` blocks are compiled separately and run before and after publication.
 
 ## Failure
 

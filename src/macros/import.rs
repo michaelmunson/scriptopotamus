@@ -18,6 +18,13 @@ pub struct ImportContext {
     pub(crate) definitions: Definitions,
     pub import_dir: PathBuf,
     pub source_path: PathBuf,
+    pub(crate) bundle: Option<BundleImports>,
+}
+
+pub(crate) struct BundleImports {
+    pub root: PathBuf,
+    pub install_root: PathBuf,
+    pub files: BTreeSet<PathBuf>,
 }
 
 impl ImportContext {
@@ -39,6 +46,7 @@ impl ImportContext {
             definitions: Definitions::default(),
             import_dir,
             source_path: source.to_path_buf(),
+            bundle: None,
         }
     }
 }
@@ -50,6 +58,7 @@ pub fn process_imports(program: &mut Program, ctx: &mut ImportContext) -> Result
     for stmt in std::mem::take(&mut program.body) {
         match stmt {
             Stmt::MacroCall { name, .. } if name == "info" => {}
+            Stmt::Hook { name, .. } if parse::is_install_hook(&name) => {}
             Stmt::MacroCall { name, args, line } if name == "import" => {
                 if args.len() != 1 && !(args.len() == 3 && args[1] == "--as") {
                     return Err(CompileError::at(
@@ -246,7 +255,11 @@ fn import_pattern(
     }
 
     if paths::is_bare_name(&pattern) {
-        if let Some(found) = paths::resolve_import(&pattern, &ctx.source_path) {
+        let staged = ctx
+            .bundle
+            .as_ref()
+            .map(|bundle| (bundle.root.as_path(), bundle.install_root.as_path()));
+        if let Some(found) = paths::resolve_import_with_source(&pattern, &ctx.source_path, staged) {
             import_file(ctx, body, &found, line)?;
             return Ok(());
         }
@@ -398,6 +411,12 @@ fn import_file(
             line,
             format!("@import: file not found: {}", path.display()),
         ));
+    }
+
+    if let Some(bundle) = &mut ctx.bundle
+        && let Ok(relative) = canon.strip_prefix(&bundle.root)
+    {
+        bundle.files.insert(relative.to_path_buf());
     }
 
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");

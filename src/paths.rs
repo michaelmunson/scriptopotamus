@@ -145,23 +145,29 @@ pub fn global_search_dirs() -> Vec<PathBuf> {
 /// `<.scrippo>/.bloat/.../content/source/`. It first sees what came with it in that
 /// snapshot, then the lib of the `.scrippo` directory it was installed into.
 pub fn import_search_dirs(from: &Path) -> Vec<PathBuf> {
+    import_search_dirs_with_source(from, None, None)
+}
+
+fn import_search_dirs_with_source(
+    from: &Path,
+    staged: Option<(&Path, &Path)>,
+    name: Option<&str>,
+) -> Vec<PathBuf> {
     let mut dirs = Vec::new();
-    let snapshot = from
-        .ancestors()
-        .filter(|dir| dir.ends_with("content/source"))
-        .find_map(|dir| {
-            let store = dir
-                .ancestors()
-                .find(|ancestor| ancestor.file_name().is_some_and(is_install_store))?;
-            Some((dir, store))
-        });
-    match snapshot {
-        Some((snapshot, store)) => {
+    let staged = staged.filter(|(root, _)| from.starts_with(root));
+    let source = staged.or_else(|| installed_source(from));
+    match source {
+        Some((snapshot, owner)) => {
             dirs.extend(from.parent().map(Path::to_path_buf));
             dirs.push(snapshot.to_path_buf());
             dirs.push(snapshot.join("packages"));
             dirs.push(snapshot.join(".scrippo/lib"));
-            dirs.extend(store.parent().map(|owner| owner.join("lib")));
+            // Older snapshots used the lib for names such as `shell`, even if the
+            // registry snapshot happened to contain `shell/shell.scrippo`.
+            if staged.is_some() || is_bundle(snapshot) {
+                dirs.extend(name.map(|name| snapshot.join(name)));
+            }
+            dirs.push(owner.join("lib"));
         }
         None => dirs.extend(local_lib_dir(from)),
     }
@@ -169,12 +175,41 @@ pub fn import_search_dirs(from: &Path) -> Vec<PathBuf> {
     dirs
 }
 
+fn is_bundle(source: &Path) -> bool {
+    source.parent().is_some_and(|content| {
+        content
+            .ancestors()
+            .nth(2)
+            .is_some_and(|dir| dir.ends_with("installs"))
+            && content.join("compiled").is_dir()
+    })
+}
+
+fn installed_source(from: &Path) -> Option<(&Path, &Path)> {
+    from.ancestors()
+        .filter(|dir| dir.ends_with("content/source"))
+        .find_map(|dir| {
+            let store = dir
+                .ancestors()
+                .find(|ancestor| ancestor.file_name().is_some_and(is_install_store))?;
+            Some((dir, store.parent()?))
+        })
+}
+
 /// Resolve `@import <name>`: source before compiled `.bash` within each directory.
 pub fn resolve_import(name: &str, from: &Path) -> Option<PathBuf> {
+    resolve_import_with_source(name, from, None)
+}
+
+pub(crate) fn resolve_import_with_source(
+    name: &str,
+    from: &Path,
+    staged: Option<(&Path, &Path)>,
+) -> Option<PathBuf> {
     if !is_bare_name(name) {
         return None;
     }
-    import_search_dirs(from)
+    import_search_dirs_with_source(from, staged, Some(name))
         .into_iter()
         .flat_map(|dir| {
             [

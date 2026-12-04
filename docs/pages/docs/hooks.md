@@ -90,7 +90,7 @@ A hook inside a plain function, an `if`, a loop, or any other block is a compile
   -> "finished"
 ```
 
-`pre-install` runs before publication, and `post-install` runs after it. A failure in `pre-install` stops the install. A failure in `post-install` rolls it back. Each hook runs as its own script made from the file's `@import` lines and the hook body, so the file's commands and variables are not available. See [Installing](/installing#install-hooks).
+`pre-install` runs before publication, and `post-install` runs after it. A failure in `pre-install` stops the install. A failure in `post-install` rolls it back. Each hook runs as its own script made from the file's top-level `@import` lines and the hook body. You can also put an `@import` in the hook body. Bloat includes files reached by those imports in the bundle. See [Installing](/installing#install-hooks).
 
 An install hook inside a command is a compile error. Install hooks are left out of the compiled output.
 

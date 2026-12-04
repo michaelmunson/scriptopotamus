@@ -96,4 +96,4 @@ With autoload, each top-level command is an alias, so `build` runs `scrippo .scr
 
 ## Installed files
 
-`bloat install` keeps the source tree it installed from and links `<name>.scrippo` into the lib. Relative imports, `here`, name lookup, and command completion keep working because the link points into that snapshot. See [Installing](/installing#where-the-bytes-go). Creating the link on Windows requires permission to create symlinks.
+`bloat install` keeps compiled Bash and bundles the entry with the files it imports. The `<name>.scrippo` link in the lib points to the bundled source, so relative imports, `here`, name lookup, and command completion use that layout. See [Installing](/installing#where-the-bytes-go). Creating the link on Windows requires permission to create symlinks.

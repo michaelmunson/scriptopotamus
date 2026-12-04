@@ -1,11 +1,13 @@
 use super::import::{ImportContext, process_imports};
 use crate::ast::*;
 use crate::error::{CompileError, Result};
-use std::path::Path;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 
 pub struct ExpandResult {
     pub program: Program,
     pub prelude_bash: Vec<String>,
+    pub(crate) bundled_imports: BTreeSet<PathBuf>,
 }
 
 pub fn expand_program(path: &Path, program: Program) -> Result<ExpandResult> {
@@ -13,7 +15,7 @@ pub fn expand_program(path: &Path, program: Program) -> Result<ExpandResult> {
     expand_with_context(path, program, ctx)
 }
 
-fn expand_with_context(
+pub(crate) fn expand_with_context(
     path: &Path,
     mut program: Program,
     mut ctx: ImportContext,
@@ -30,6 +32,7 @@ fn expand_with_context(
     Ok(ExpandResult {
         program,
         prelude_bash: ctx.prelude_bash,
+        bundled_imports: ctx.bundle.map(|bundle| bundle.files).unwrap_or_default(),
     })
 }
 

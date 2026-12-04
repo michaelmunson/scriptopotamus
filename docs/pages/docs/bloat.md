@@ -41,7 +41,7 @@ make test
 make install       # bloat and bloat-core into /usr/local/bin
 ```
 
-Set `BLOAT_CORE` to run a different core binary. `bloat install` of a Git repository needs Git and Bash.
+Set `BLOAT_CORE` to run a different core binary. `bloat install` needs Bash to validate the compiled entry. Git sources also need Git.
 
 ## Commands
 

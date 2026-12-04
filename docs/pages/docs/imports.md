@@ -52,7 +52,7 @@ The project is the nearest ancestor directory that contains a `.scrippo` directo
 
 A missing name is a compile error that lists these directories.
 
-A file [installed](/installing) by `bloat` looks first at what came with it: its own directory, then the source's root, `packages/`, and `.scrippo/lib/`. After those it searches the lib it was installed into and the global directories.
+A file [installed](/installing) by `bloat` looks first at what came with it. It searches its own directory, the source root, `packages/`, `.scrippo/lib/`, and the source directory named after the import. After those it searches the install scope's lib and the global directories. Bloat includes files reached through `@import` from the staged source in the bundle.
 
 ## Files and globs
 

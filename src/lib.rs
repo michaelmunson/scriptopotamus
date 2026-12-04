@@ -9,7 +9,8 @@ pub mod paths;
 pub mod shell;
 
 use crate::error::Result;
-use std::path::Path;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 
 pub fn compile_file(path: &Path) -> Result<String> {
     let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
@@ -27,10 +28,38 @@ pub fn compile_source(path: &Path, source: &str) -> Result<String> {
 
 pub fn compile_program(path: &Path, program: ast::Program) -> Result<String> {
     let expanded = macros::expand_program(path, program)?;
-    compile_expanded(path, expanded)
+    compile_expanded(path, &expanded)
 }
 
-fn compile_expanded(path: &Path, expanded: macros::ExpandResult) -> Result<String> {
+pub struct BundledProgram {
+    pub bash: String,
+    /// Paths of imported files relative to the staged source root.
+    pub imports: BTreeSet<PathBuf>,
+}
+
+/// Compile a staged program with the same name lookup it will have after installation.
+/// `source_root` is canonical and `install_root` is the directory holding the store and lib.
+pub fn compile_for_install(
+    path: &Path,
+    program: ast::Program,
+    source_root: &Path,
+    install_root: &Path,
+) -> Result<BundledProgram> {
+    let mut ctx = macros::ImportContext::new(path);
+    ctx.bundle = Some(macros::BundleImports {
+        root: source_root.to_path_buf(),
+        install_root: install_root.to_path_buf(),
+        files: BTreeSet::new(),
+    });
+    let expanded = macros::expand_with_context(path, program, ctx)?;
+    let bash = compile_expanded(path, &expanded)?;
+    Ok(BundledProgram {
+        bash,
+        imports: expanded.bundled_imports,
+    })
+}
+
+fn compile_expanded(path: &Path, expanded: &macros::ExpandResult) -> Result<String> {
     check::check_program(path, &expanded.program)?;
     let name = path
         .file_stem()

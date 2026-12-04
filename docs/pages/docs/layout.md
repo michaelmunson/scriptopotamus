@@ -57,14 +57,16 @@ An older config at `~/.config/scrippo/config` is still read when `SCRIPPO_CONFIG
 - For `scrippo <name>`, a file in the current directory or a parent wins over every lib.
 - Autoload aliases: the nearest directory wins when two files or commands share a name. The project lib and then the global directories are added after those, so they fill in names that are still free.
 
-## Installed snapshots
+## Installed bundles
 
-`bloat install` stores the source contents under the `.scrippo` directory (`~/.scrippo` for global installs):
+`bloat install` stores compiled Bash, the original entry, and its imported source files under the `.scrippo` directory (`~/.scrippo` for global installs).
 
 ```
 <.scrippo>/.bloat/installs/<id>/content/
+├── compiled/
+│   └── <name>.bash
 ├── source/
 └── install.json
 ```
 
-Each public `<name>.scrippo` in `.scrippo/lib` is a relative symlink back into that snapshot. See [Installing](/installing).
+Each public `<name>.scrippo` in `.scrippo/lib` is a relative symlink into the bundled source. See [Installing](/installing).

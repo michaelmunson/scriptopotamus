@@ -46,7 +46,7 @@ Parse → import → macros (`@inherit`, unknown `@name` fails) → check (dupli
 
 * functions become `function name`; nested commands `function parent__child`; root is `_scrippo_root`; dispatch is a `case` on `$1` at the end
 * top-level non-command statements run before dispatch, on every invocation
-* libraries compiled for install skip the run step, dispatch, and top-level `--help`; a library with `.()` is rejected
+* Bloat compiles entries with normal dispatch and usage, checks the emitted Bash, and stores it in `content/compiled/`. `scrippo <name>` continues to run from the installed source link
 * type checks test the *text* of values at assignment and parameter binding; they do not follow bash arithmetic or `eval`
 * parse/check errors name file and line and produce no script; runtime errors (types, missing args, unknown command) go to stderr, usually with usage, exit 1
 

@@ -808,6 +808,11 @@ fn parse_hook(src: &mut Source, line: usize, indent: i32, words: Vec<String>) ->
             "@hook: unknown hook '{name}'; expected exec, exit, pre-install, or post-install"
         )));
     }
+    if is_install_hook(&name) && indent != 0 {
+        return Err(fail(format!(
+            "@hook {name} is only allowed at the top level of a file"
+        )));
+    }
     let mut raw_args = Vec::new();
     for word in words {
         match word.as_str() {

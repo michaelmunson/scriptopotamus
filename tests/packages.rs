@@ -368,6 +368,10 @@ fn an_installed_link_imports_what_came_with_it() {
         store.join("lib/mine.scrippo"),
         "mine_fn() -> \"installed-beside\"\n",
     );
+    write(
+        source.join("mine/mine.scrippo"),
+        "mine_fn() -> \"unused-registry-entry\"\n",
+    );
     // A same-named file of the user's does not replace the bundled one.
     write(
         store.join("lib/shared.scrippo"),
