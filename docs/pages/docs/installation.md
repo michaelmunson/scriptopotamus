@@ -5,6 +5,14 @@ description: Build scrippo and install the compiler and its wrapper.
 
 `scrippo` is two programs that sit side by side. `scrippo` is a bash wrapper compiled from [`cli/scrippo.scrippo`](https://github.com/michaelmunson/scriptopotamus/blob/main/cli/scrippo.scrippo). It checks arguments, prints usage, and completes itself. `scrippo-core` is the Rust binary that parses, compiles, and emits shell hooks and completions. The wrapper execs the core binary next to it.
 
+## Install with curl
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/michaelmunson/scriptopotamus/main/install.sh | bash
+```
+
+The installer builds from `main` using Git, Make, and a Rust toolchain with a native linker. It installs `scrippo`, `scrippo-core`, and the `scriptopotamus` symlink in `~/.local/bin`. To choose another destination, pass `INSTALL_DIR` to Bash. Add that directory to `PATH` if your shell does not already search it.
+
 ## Build
 
 From a clone of the repository:

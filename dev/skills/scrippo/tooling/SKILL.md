@@ -12,6 +12,14 @@ description: >-
 
 Reference: [docs/pages/docs](../../../../docs/pages/docs/) (`cli.md`, `compilation.md`, `configuration.md`, `shell.md`, `files.md`).
 
+## Install the CLI
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/michaelmunson/scriptopotamus/main/install.sh | bash
+```
+
+The installer builds from source with Git, Make, and a Rust toolchain with a native linker. It defaults to `~/.local/bin`, with `INSTALL_DIR` as a Bash environment override.
+
 ## Verify
 
 ```bash
