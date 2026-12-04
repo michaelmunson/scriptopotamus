@@ -2,15 +2,15 @@
 name: scrippo-packages
 description: >-
   Scriptopotamus files, imports and distribution: @import resolution,
-  .scrippo/lib layout, @info metadata, scrippolib (init/new/edit/delete/install/
+  .scrippo/lib layout, @info metadata, bloat (init/new/edit/delete/install/
   update/publish/registry), install hooks, and project vs global scope. Use when
   creating, running or importing a .scrippo file, structuring a project's
   .scrippo directory, or publishing and installing scrippo code.
 ---
 
-# Scrippo files, imports, and scrippolib
+# Scrippo files, imports, and bloat
 
-Reference: [docs/pages/docs](../../../../docs/pages/docs/) (`files.md`, `imports.md`, `layout.md`, `metadata.md`, `scrippolib.md`, `installing.md`, `publishing.md`, `registry.md`).
+Reference: [docs/pages/docs](../../../../docs/pages/docs/) (`files.md`, `imports.md`, `layout.md`, `metadata.md`, `bloat.md`, `installing.md`, `publishing.md`, `registry.md`).
 
 There is **one kind of `.scrippo` file**. Do not call some "scripts" and others "packages": any file can be run, imported, installed and autoloaded.
 
@@ -25,7 +25,7 @@ There is **one kind of `.scrippo` file**. Do not call some "scripts" and others 
 | `.scrippo/commands.scrippo` | `scrippo .scrippo/commands.scrippo <cmd>` or autoload alias |
 
 * `SCRIPPO_HOME` replaces `~/.scrippo`; the global dir never counts as a project
-* the project root is the nearest ancestor containing a `.scrippo` **directory** (`scrippolib init` creates it); a legacy `.scrippo` *file* is a command tree and blocks local installs until moved to `.scrippo/commands.scrippo`
+* the project root is the nearest ancestor containing a `.scrippo` **directory** (`bloat init` creates it); a legacy `.scrippo` *file* is a command tree and blocks local installs until moved to `.scrippo/commands.scrippo`
 * `scrippo <name>` order: `<name>.scrippo` in cwd/parents → project lib → global lib → `~/.scrippo/scripts`
 * `@import <name>` order: project lib → global lib → `~/.scrippo/scripts` (it does **not** search cwd; use `./`); within a directory `.scrippo` beats `.bash`
 
@@ -55,10 +55,10 @@ There is **one kind of `.scrippo` file**. Do not call some "scripts" and others 
 ## Creating things
 
 ```bash
-scrippolib init                 # create .scrippo in the current directory
-scrippolib new <name> [-g]      # .scrippo/lib/<name>.scrippo (-g: ~/.scrippo/lib), then open the editor
-scrippolib edit <name> [-g]     # open a file you wrote
-scrippolib delete <name> [-g]   # asks first
+bloat init                 # create .scrippo in the current directory
+bloat new <name> [-g]      # .scrippo/lib/<name>.scrippo (-g: ~/.scrippo/lib), then open the editor
+bloat edit <name> [-g]     # open a file you wrote
+bloat delete <name> [-g]   # asks first
 ```
 
 Prefer `new` over hand-rolling directories. Names: letter or `_`, then letters/digits/`_`/`-`. Existing files are never overwritten. `edit`/`delete` look in the project lib and cwd (`-g`: global lib and `~/.scrippo/scripts`) and refuse installed files.
@@ -106,18 +106,18 @@ First statement in the file (a shebang and `#` comments may precede it), indent 
 
 Text values: bare word of `[A-Za-z0-9_.-+/:@]`, or quoted; double-quoted values cannot contain `"`, `$`, `` ` ``, `\`. Repeating or unknown options is an error. `@info` is optional for local files; installable files need name and version.
 
-## scrippolib
+## bloat
 
 ```bash
-scrippolib install <name> [-g] [--tag vX.Y.Z]   # registry name, git URL, or ./directory
-scrippolib update [<name>] [-g]
-scrippolib uninstall <name> [-g]
-scrippolib list [-g]
-scrippolib info <name> [-g]
-scrippolib configure [registry=<url>] [editor=<command>]
+bloat install <name> [-g] [--tag vX.Y.Z]   # registry name, git URL, or ./directory
+bloat update [<name>] [-g]
+bloat uninstall <name> [-g]
+bloat list [-g]
+bloat info <name> [-g]
+bloat configure [registry=<url>] [editor=<command>]
 ```
 
-* `-g` targets `~/.scrippo`; without it, installs go to the project's `.scrippo/lib` (needs `scrippolib init`)
+* `-g` targets `~/.scrippo`; without it, installs go to the project's `.scrippo/lib` (needs `bloat init`)
 * a bare name (`[A-Za-z0-9_-]`) is a registry lookup; for a local directory with that name write `./name`
 * a Git URL or directory installs **every** `.scrippo` file whose top `@info` has `--name` and `--version`; the others are support files and skipped. Names must be unique within a source
 * one source is one install: its entries share a version and update together
@@ -125,8 +125,8 @@ scrippolib configure [registry=<url>] [editor=<command>]
 * the whole source tree is kept and `<name>.scrippo` is a relative symlink into it, so relative imports and `here` work
 * install parses entries but does not compile them; imports resolve when the file is used. An installed file's bare imports look in its own directory, the source root, `packages/` and `.scrippo/lib/` of the source before the lib and global directories
 * symlinks and submodules in a source are rejected; existing files are never overwritten (`install` points to `update`); failed installs roll back
-* files you create with `new` are not installs; remove them with `scrippolib delete`
-* installs made by older versions (`.scrippolib/packages`, `.scrippolib/scripts`) still work and move to `.scrippolib/installs` on update
+* files you create with `new` are not installs; remove them with `bloat delete`
+* installs in the previous store, including the separate package and script layouts, still work and move to `.bloat/installs` on update
 
 ### Install hooks
 
@@ -144,7 +144,7 @@ Top level of an installable file only, no arguments. Each runs as a small script
 
 1. put `.scrippo` files with `@info` in a Git repo (any directory structure; hidden paths skipped)
 2. set each entry's `--version`, then `git tag vX.Y.Z && git push origin HEAD --tags`
-3. consumers run `scrippolib install <git-url>`
+3. consumers run `bloat install <git-url>`
 
 For bare-name installs, commit the file to a registry's default branch (any layout) and raise `--version` to ship changes; registries are not tagged. Inside a registry, import siblings with paths relative to the entry (`@import ../llm/llm.scrippo`). A file without `--name` and `--version` is invisible to `install`/`info`/`update` ("not found in registry"). Never commit symlinks, submodules or Git worktrees into an installable repo.
 
@@ -152,13 +152,13 @@ For bare-name installs, commit the file to a registry's default branch (any layo
 
 **New project commands**
 
-1. `scrippolib new <name>` if sharing helpers
+1. `bloat new <name>` if sharing helpers
 2. put dispatchable commands in `.scrippo/commands.scrippo` (`.build()`, `.test()`, …)
 3. `@import` helpers from the commands file or other files
 4. verify per [tooling](../tooling/SKILL.md)
 
 **New file**
 
-1. `scrippolib new <name>` (or `-g`)
+1. `bloat new <name>` (or `-g`)
 2. add `.commands` or `.()` to run it (see [commands](../commands/SKILL.md)), functions to import it, or both
 3. verify, then `scrippo <name> [cmd] [args]` or `@import <name>`

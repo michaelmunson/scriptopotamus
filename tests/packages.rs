@@ -349,7 +349,7 @@ fn an_installed_link_imports_what_came_with_it() {
     let home = tempfile_dir();
     let project = tempfile_dir();
     let store = project.join(".scrippo");
-    let source = store.join(".scrippolib/installs/kit/content/source");
+    let source = store.join(".bloat/installs/kit/content/source");
     write(
         source.join("kit/kit.scrippo"),
         "@import ./beside.scrippo\n@import shared\n@import mine\nrun_kit()\n  beside\n  shared_fn\n  mine_fn\n",

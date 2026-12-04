@@ -197,16 +197,18 @@ function _scrippo_select_plain {
 # script is, never on the directory the script is run from.
 function _scrippo_config_home {
   local src=${_SCRIPPO_FILE:-${BASH_SOURCE[0]-}} global=${SCRIPPO_HOME:-$HOME/.scrippo}
-  local dir=$PWD start
+  local dir=$PWD start store
   # A script piped into bash has no file, so the current directory stands in.
   if [[ -f $src ]]; then
     dir=$(CDPATH='' cd -- "$(dirname -- "$src")" && pwd) || return 1
   fi
-  # Installed by scrippolib: the owner is the directory holding the store.
-  if [[ $dir/ == */.scrippolib/* ]]; then
-    printf '%s\n' "${dir%%/.scrippolib/*}"
-    return
-  fi
+  # Installed by bloat: the owner is the directory holding the store.
+  for store in .bloat .scrippolib; do
+    if [[ $dir/ == */"$store"/* ]]; then
+      printf '%s\n' "${dir%%/"$store"/*}"
+      return
+    fi
+  done
   start=$dir
   while [[ $dir != / ]]; do
     if [[ ${dir##*/} == .scrippo || $dir -ef $global ]]; then

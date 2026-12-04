@@ -7,7 +7,7 @@ description: "The @define macro: custom types, and interfaces for functions and 
 
 ## Custom types
 
-`@define type name<...>` names a type. What goes between `<` and `>` is any [type](/variables#types): a kind, a literal set, `const`, `ref`, or another custom type.
+`@define type name<...>` names a type. What goes between `<` and `>` is any [type](/variables#kinds): a kind, a literal set, `const`, `ref`, or another custom type.
 
 ```scrippo
 @define type opts<{go stop}>

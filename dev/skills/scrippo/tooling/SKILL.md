@@ -12,13 +12,14 @@ description: >-
 
 Reference: [docs/pages/docs](../../../../docs/pages/docs/) (`cli.md`, `compilation.md`, `configuration.md`, `shell.md`, `files.md`).
 
-## Install the CLI
+## Install the CLIs
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/michaelmunson/scriptopotamus/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/michaelmunson/bloat/main/install.sh | bash
 ```
 
-The installer builds from source with Git, Make, and a Rust toolchain with a native linker. It defaults to `~/.local/bin`, with `INSTALL_DIR` as a Bash environment override.
+Both installers build from source with Git, Make, and a Rust toolchain with a native linker. They default to `~/.local/bin`, with `INSTALL_DIR` as a Bash environment override. Bloat's installer builds the Scriptopotamus compiler it needs during the build.
 
 ## Verify
 
@@ -37,7 +38,7 @@ Fix compile errors before adding features. Prefer reading golden fixtures under 
 * a path that exists is used as given; a bare `hello` / `hello.scrippo` resolves to the nearest `<name>.scrippo` walking up from cwd, then the project's `.scrippo/lib`, `~/.scrippo/lib` and `~/.scrippo/scripts`
 * a directory argument uses `<dir>/commands.scrippo`
 * `scrippo <file> --help` prints the script's usage; no arguments prints scrippo's own usage and exits 1
-* `scrippo` does not create/install/remove files; that is `scrippolib` (see [packages](../packages/SKILL.md)). The old `-n -i -ls -rm` flags are gone
+* `scrippo` does not create/install/remove files; that is `bloat` (see [packages](../packages/SKILL.md)). The old `-n -i -ls -rm` flags are gone
 
 ## What compilation does
 
@@ -79,7 +80,7 @@ scrippo --configure editor="nvim"                     # editor= disables
 | `autoload` | `false` | entering a directory aliases its files, lib files and top-level project commands |
 | `autocomplete` | `false` | tab completion for `scrippo`, `scriptopotamus`, aliases, autoload names |
 | `alias` | empty | extra names that invoke `scrippo` |
-| `editor` | empty | fallback editor for `scrippolib new`/`edit` when `scrippolib configure editor=` is unset (path appended as one quoted arg) |
+| `editor` | empty | fallback editor for `bloat new`/`edit` when `bloat configure editor=` is unset (path appended as one quoted arg) |
 
 Autoload: `deploy.scrippo` (or any file with a scrippo shebang) → alias `deploy`; top-level `.build` in `.scrippo/commands.scrippo` → alias `build` → `scrippo .scrippo/commands.scrippo build`; then the project lib, `~/.scrippo/lib` and `~/.scrippo/scripts` fill names still free. Nearest directory wins on clashes. Dotfiles are skipped except the project command file. `@info --autoload disable` opts a file out.
 
@@ -91,7 +92,7 @@ eval "$(scrippo-core --init)"    # in ~/.bashrc or ~/.zshrc; bash and zsh only
 
 On startup and on directory change the hook runs `eval "$(SCRIPPO_SHELL=<shell> scrippo --env)"`, which removes the previous aliases/completions and defines the new ones. Completion calls `scrippo --complete <file> -- <words>` and follows the command tree (commands, then options, then nested commands). Editing the config file alone does not change the current shell; open a new one or `cd`.
 
-The optional `shell` file from the default registry (`scrippolib install shell`) exports `shell(text)`, which leaves text as editable input at the calling shell's next prompt; it needs the hook and an interactive shell.
+The optional `shell` file from the default registry (`bloat install shell`) exports `shell(text)`, which leaves text as editable input at the calling shell's next prompt; it needs the hook and an interactive shell.
 
 ## Environment
 
@@ -103,4 +104,4 @@ The optional `shell` file from the default registry (`scrippolib install shell`)
 | `SCRIPPO_SHELL` | `bash` / `zsh`, set by the hook |
 | `_SCRIPPO_FILE` | source path of the running script |
 | `NO_COLOR` | plain usage text |
-| `SCRIPPOLIB_CONFIG` / `SCRIPPOLIB_CORE` | scrippolib config path / core binary |
+| `BLOAT_CONFIG` / `BLOAT_CORE` | bloat config path / core binary |

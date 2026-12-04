@@ -186,7 +186,7 @@ impl FileInfo {
     }
 }
 
-/// The metadata of a file `scrippolib` can install.
+/// The metadata of a file `bloat` can install.
 #[derive(Debug)]
 pub struct EntryInfo {
     pub name: String,

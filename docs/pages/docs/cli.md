@@ -29,9 +29,9 @@ A filename that exists is used as given. A bare name such as `hello` or `hello.s
 
 ## Managing files
 
-`scrippo` does not create, install, or remove files. [`scrippolib`](/scrippolib) does: `scrippolib new`, `edit`, `delete`, `install`, `update`, `uninstall`, `list`, `info`, and `init`. They replace `scrippo -n`, `-i`, `-ls`, and `-rm`, which now fail as unknown options.
+`scrippo` does not create, install, or remove files. [`bloat`](/bloat) does: `bloat new`, `edit`, `delete`, `install`, `update`, `uninstall`, `list`, `info`, and `init`. They replace `scrippo -n`, `-i`, `-ls`, and `-rm`, which now fail as unknown options.
 
-Project files need a project environment. Run `scrippolib init` in your project root to create `.scrippo`; commands in descendants then use its `.scrippo/lib`. The global directory is excluded from project lookup. If `.scrippo` is a legacy command file rather than a directory, create the directory layout first. See [Project layout](/layout).
+Project files need a project environment. Run `bloat init` in your project root to create `.scrippo`; commands in descendants then use its `.scrippo/lib`. The global directory is excluded from project lookup. If `.scrippo` is a legacy command file rather than a directory, create the directory layout first. See [Project layout](/layout).
 
 ## Configuration and the shell
 

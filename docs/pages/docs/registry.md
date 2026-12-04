@@ -1,31 +1,31 @@
 ---
 title: Registry
-description: How bare names resolve, how to point scrippolib at another registry, and how to add to one.
+description: How bare names resolve, how to point bloat at another registry, and how to add to one.
 ---
 
-A registry is what `scrippolib install shell` searches. It is a Git repository, or a plain directory, of `.scrippo` files that declare [`@info`](/metadata). The default registry is <https://github.com/michaelmunson/scrippolib-registry>.
+A registry is what `bloat install shell` searches. It is a Git repository, or a plain directory, of `.scrippo` files that declare [`@info`](/metadata). The default registry is <https://github.com/michaelmunson/bloat-registry>.
 
 ## Use a registry
 
 A bare name (letters, digits, `_`, `-`) is looked up in the configured registry, and the entry with that name is installed.
 
 ```bash
-scrippolib install shell
-scrippolib info shell                 # what the registry has, before installing
-scrippolib install -g llm
+bloat install shell
+bloat info shell                 # what the registry has, before installing
+bloat install -g llm
 ```
 
-If a directory with the same name exists in the current directory, `scrippolib` asks you to write `./name` when you mean the directory.
+If a directory with the same name exists in the current directory, `bloat` asks you to write `./name` when you mean the directory.
 
 ## Change the registry
 
 ```bash
-scrippolib configure                                   # print settings
-scrippolib configure registry=https://example.com/my-registry.git
-scrippolib configure registry=/path/to/a/directory
+bloat configure                                   # print settings
+bloat configure registry=https://example.com/my-registry.git
+bloat configure registry=/path/to/a/directory
 ```
 
-Settings live in `~/.scrippo/scrippolib.config` (`$SCRIPPO_HOME/scrippolib.config`), or at `SCRIPPOLIB_CONFIG`. The registry an entry was installed from is recorded in its manifest, so `update` keeps using it even after you change the setting.
+Settings live in `~/.scrippo/bloat.config` (`$SCRIPPO_HOME/bloat.config`), or at `BLOAT_CONFIG`. If neither is set up, bloat reads the previous settings and carries them over the next time you save with `bloat configure`. The registry an entry was installed from is recorded in its manifest, so `update` keeps using it even after you change the setting.
 
 ## Layout
 
@@ -37,7 +37,7 @@ Installing snapshots the whole registry checkout, so an entry can `@import` anot
 
 ## Versions
 
-Registries are not tagged. An entry's version is its `@info --version` on the default branch, and `scrippolib update` installs it when that version is higher than the installed one. A local registry that is a Git repository serves only committed content.
+Registries are not tagged. An entry's version is its `@info --version` on the default branch, and `bloat update` installs it when that version is higher than the installed one. A local registry that is a Git repository serves only committed content.
 
 ## Add your own entry
 
@@ -52,8 +52,8 @@ Registries are not tagged. An entry's version is its `@info --version` on the de
 
 2. Place it in the registry, for example `is-even/is-even.scrippo`.
 3. Commit and push to the default branch.
-4. Others run `scrippolib install is-even`.
+4. Others run `bloat install is-even`.
 
 To ship a change, raise `--version` in the same commit.
 
-A Git repository of your own, with tags, works without any registry: `scrippolib install https://github.com/you/helpers.git`. See [Publishing](/publishing).
+A Git repository of your own, with tags, works without any registry: `bloat install https://github.com/you/helpers.git`. See [Publishing](/publishing).

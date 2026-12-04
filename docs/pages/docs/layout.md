@@ -14,7 +14,7 @@ project/
 │   ├── commands.scrippo
 │   ├── lib/
 │   │   └── mylib.scrippo
-│   └── .scrippolib/
+│   └── .bloat/
 ```
 
 | Path | Role |
@@ -24,9 +24,9 @@ project/
 | `.scrippo/commands.scrippo` | Project command tree. Autoload aliases each top-level command. |
 | `.scrippo` as a file | Legacy command tree. Same role as `commands.scrippo`. |
 | `<name>.scrippo` | A file outside lib. `scrippo <name>` finds the nearest one walking upward. |
-| `.scrippo/.scrippolib/` | Snapshots and manifests from `scrippolib`. Created when you install. |
+| `.scrippo/.bloat/` | Snapshots and manifests from `bloat`. Created when you install. |
 
-The project root is the nearest ancestor of the current file or directory that contains a `.scrippo` directory. The global directory (`~/.scrippo` or `SCRIPPO_HOME`) never counts as a project. Run `scrippolib init` in your project root to create `.scrippo`. `scrippolib new` and local installs require this environment and create `lib` inside it as needed.
+The project root is the nearest ancestor of the current file or directory that contains a `.scrippo` directory. The global directory (`~/.scrippo` or `SCRIPPO_HOME`) never counts as a project. Run `bloat init` in your project root to create `.scrippo`. `bloat new` and local installs require this environment and create `lib` inside it as needed.
 
 If `.scrippo` is a file, those commands stop and ask you to move that file to `.scrippo/commands.scrippo`. The file form still works as the command entry for autoload and for `scrippo` invoked on that directory.
 
@@ -35,7 +35,7 @@ If `.scrippo` is a file, those commands stop and ask you to move that file to `.
 ```
 ~/.scrippo/
 ├── config
-├── .scrippolib/
+├── .bloat/
 ├── lib/
 │   └── <name>.scrippo
 └── scripts/              # older, still searched
@@ -59,10 +59,10 @@ An older config at `~/.config/scrippo/config` is still read when `SCRIPPO_CONFIG
 
 ## Installed snapshots
 
-`scrippolib install` stores the source contents under the `.scrippo` directory (`~/.scrippo` for global installs):
+`bloat install` stores the source contents under the `.scrippo` directory (`~/.scrippo` for global installs):
 
 ```
-<.scrippo>/.scrippolib/installs/<id>/content/
+<.scrippo>/.bloat/installs/<id>/content/
 ├── source/
 └── install.json
 ```

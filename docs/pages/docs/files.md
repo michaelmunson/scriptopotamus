@@ -8,12 +8,12 @@ There is one kind of `.scrippo` file. Any of them can be run, imported, installe
 ## Create one
 
 ```bash
-scrippolib init
-scrippolib new greet
-scrippolib new -g greet
+bloat init
+bloat new greet
+bloat new -g greet
 ```
 
-Without `-g`, the file is `.scrippo/lib/greet.scrippo` in the nearest initialized project. Run `scrippolib init` to create the project environment first; the global directory never counts as a project. `-g` writes `~/.scrippo/lib/greet.scrippo`.
+Without `-g`, the file is `.scrippo/lib/greet.scrippo` in the nearest initialized project. Run `bloat init` to create the project environment first; the global directory never counts as a project. `-g` writes `~/.scrippo/lib/greet.scrippo`.
 
 ```scrippo
 #! /usr/bin/env scrippo
@@ -26,9 +26,9 @@ Without `-g`, the file is `.scrippo/lib/greet.scrippo` in the nearest initialize
   -> "root command"
 ```
 
-You can also write a file yourself, anywhere. `scrippolib new` only writes the starter text. [scrippolib](/scrippolib) also edits, deletes, installs, and lists files.
+You can also write a file yourself, anywhere. `bloat new` only writes the starter text. [bloat](/bloat) also edits, deletes, installs, and lists files.
 
-`@info` is optional for a file you only use locally. Installing a file with `scrippolib` requires `--name` and `--version`, and the name must match the filename without `.scrippo`. See [Metadata](/metadata) and [Publishing](/publishing).
+`@info` is optional for a file you only use locally. Installing a file with `bloat` requires `--name` and `--version`, and the name must match the filename without `.scrippo`. See [Metadata](/metadata) and [Publishing](/publishing).
 
 ## Run one
 
@@ -96,4 +96,4 @@ With autoload, each top-level command is an alias, so `build` runs `scrippo .scr
 
 ## Installed files
 
-`scrippolib install` keeps the source tree it installed from and links `<name>.scrippo` into the lib. Relative imports, `here`, name lookup, and command completion keep working because the link points into that snapshot. See [Installing](/installing#where-the-bytes-go). Creating the link on Windows requires permission to create symlinks.
+`bloat install` keeps the source tree it installed from and links `<name>.scrippo` into the lib. Relative imports, `here`, name lookup, and command completion keep working because the link points into that snapshot. See [Installing](/installing#where-the-bytes-go). Creating the link on Windows requires permission to create symlinks.

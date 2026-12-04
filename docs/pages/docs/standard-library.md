@@ -189,8 +189,8 @@ The location of the script decides where the file goes. The directory you run it
 
 | The script is | `config --init myscript` uses |
 | --- | --- |
-| global: installed with `scrippolib --global`, or inside `~/.scrippo` (or `SCRIPPO_HOME`) | `~/.scrippo/configs/myscript.config.json` |
-| installed locally with `scrippolib`, or inside a project's `.scrippo` | that project's `.scrippo/configs/myscript.config.json` |
+| global: installed with `bloat --global`, or inside `~/.scrippo` (or `SCRIPPO_HOME`) | `~/.scrippo/configs/myscript.config.json` |
+| installed locally with `bloat`, or inside a project's `.scrippo` | that project's `.scrippo/configs/myscript.config.json` |
 | any other file in a project | `.scrippo/configs/myscript.config.json` in the nearest `.scrippo` directory at or above the script |
 | outside any project | `.scrippo/configs/myscript.config.json` next to the script |
 

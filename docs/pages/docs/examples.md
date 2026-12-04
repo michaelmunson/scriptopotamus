@@ -383,7 +383,7 @@ printf 'Ada\ny\n2\n' | scrippo docs/examples/tour.scrippo io
 
 ### Running it as a program
 
-The script starts with a shebang, so after `chmod +x` it runs directly. To install it under a name, give it an `@info` header and publish it with `scrippolib`; see [Metadata](/metadata) and [Files](/files).
+The script starts with a shebang, so after `chmod +x` it runs directly. To install it under a name, give it an `@info` header and publish it with `bloat`; see [Metadata](/metadata) and [Files](/files).
 
 ```bash
 chmod +x docs/examples/tour.scrippo

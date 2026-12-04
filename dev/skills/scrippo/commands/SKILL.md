@@ -164,4 +164,4 @@ Copies the parent's parameter list into a nested command; extra parameters may b
 * allowed only at the top level or directly inside a command (including `.()`), never in a function, `if`, or loop
 * `exec` runs outermost first, `exit` innermost first; several hooks of one name run in written order
 * an `exit` hook's own status is ignored; unknown-command and `@usage` exits skip `exit` hooks
-* `@hook pre-install` / `post-install` are top-level and run only during `scrippolib install`; see [packages](../packages/SKILL.md)
+* `@hook pre-install` / `post-install` are top-level and run only during `bloat install`; see [packages](../packages/SKILL.md)

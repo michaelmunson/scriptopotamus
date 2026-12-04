@@ -68,7 +68,7 @@ fn usage_nests_options_under_their_mode() {
         text.contains("- [-c / --compile] # Compile to stdout"),
         "{text}"
     );
-    // Package management and creating files live in scrippolib, not scrippo.
+    // Package management and creating files live in bloat, not scrippo.
     for removed in [
         "--install", "--list", "--remove", "--tag", "--new", "--package", "--script", "--global",
     ] {

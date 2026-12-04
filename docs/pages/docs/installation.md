@@ -55,8 +55,8 @@ scrippo -V
 
 Editor tooling is optional and documented on [Editors](/editors): `make build-extension` for VS Code, `make install-nvim` for Neovim.
 
-## Install scrippolib
+## Install bloat
 
-Creating, installing, and updating files is done by `scrippolib`, which is built and installed separately. See [scrippolib](/scrippolib#get-it).
+Creating, installing, and updating files is done by `bloat`, which is built and installed separately. See [bloat](/bloat#get-it).
 
 Next: [Getting started](/getting-started).

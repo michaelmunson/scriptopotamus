@@ -1,41 +1,47 @@
 ---
-title: scrippolib
+title: bloat
 description: The package manager for scrippo. Create, edit, install, update, list, and remove files.
 ---
 
-`scrippo` compiles and runs scripts. `scrippolib` is the separate command that manages [files](/files): it creates, edits, and deletes your own, and installs, updates, lists, and removes shared ones. It replaces the old `scrippo -n`, `-i`, `-ls`, and `-rm`, which no longer exist.
+`scrippo` compiles and runs scripts. `bloat` is the separate command that manages [files](/files): it creates, edits, and deletes your own, and installs, updates, lists, and removes shared ones. It replaces the old `scrippo -n`, `-i`, `-ls`, and `-rm`, which no longer exist.
 
 ```bash
-scrippolib init                       # create .scrippo in this directory
-scrippolib new greet                  # start a file
-scrippolib edit greet                 # open it again
-scrippolib delete greet               # remove it, after asking
-scrippolib install shell              # from the registry
-scrippolib install -g shell           # into ~/.scrippo
-scrippolib install https://github.com/owner/helpers.git
-scrippolib install ./helpers          # a plain directory
-scrippolib update                     # everything installed here
-scrippolib list
-scrippolib info shell
-scrippolib uninstall shell
-scrippolib configure registry=<url>
-scrippolib --help
-scrippolib --version
+bloat init                       # create .scrippo in this directory
+bloat new greet                  # start a file
+bloat edit greet                 # open it again
+bloat delete greet               # remove it, after asking
+bloat install shell              # from the registry
+bloat install -g shell           # into ~/.scrippo
+bloat install https://github.com/owner/helpers.git
+bloat install ./helpers          # a plain directory
+bloat update                     # everything installed here
+bloat list
+bloat info shell
+bloat uninstall shell
+bloat configure registry=<url>
+bloat --help
+bloat --version
 ```
 
 ## Get it
 
-`scrippolib` is built the same way as `scrippo`. It is a scrippo script, [`cli/scrippolib.scrippo`](https://github.com/michaelmunson/scrippolib/blob/main/cli/scrippolib.scrippo), compiled to a bash wrapper. The wrapper checks arguments, prints usage, and execs `scrippolib-core`, the Rust binary that does the work. The two sit side by side.
-
-From a clone of [`scrippolib`](https://github.com/michaelmunson/scrippolib), next to a clone of `scriptopotamus` (the wrapper is compiled by `scrippo-core`, and the core links the compiler as a library):
-
 ```bash
-make build         # cargo build, then compile the wrapper to target/debug/scrippolib
-make test
-make install       # scrippolib and scrippolib-core into /usr/local/bin
+curl -fsSL https://raw.githubusercontent.com/michaelmunson/bloat/main/install.sh | bash
 ```
 
-Set `SCRIPPOLIB_CORE` to run a different core binary. `scrippolib install` of a Git repository needs Git and Bash.
+The installer needs Git, Make, and a Rust toolchain with a native linker. It builds the Scriptopotamus compiler for use during the build, then installs `bloat` and `bloat-core` in `~/.local/bin`. Pass `INSTALL_DIR` to Bash to choose another destination. Add that directory to `PATH` if needed.
+
+`bloat` is built the same way as `scrippo`. The build compiles `cli/bloat.scrippo` to a Bash wrapper. The wrapper checks arguments, prints usage, and execs `bloat-core`, the Rust binary that does the work. The two sit side by side.
+
+From a clone of [`bloat`](https://github.com/michaelmunson/bloat), next to a clone of `scriptopotamus` (the wrapper is compiled by `scrippo-core`, and the core links the compiler as a library):
+
+```bash
+make build         # cargo build, then compile the wrapper to target/debug/bloat
+make test
+make install       # bloat and bloat-core into /usr/local/bin
+```
+
+Set `BLOAT_CORE` to run a different core binary. `bloat install` of a Git repository needs Git and Bash.
 
 ## Commands
 
@@ -57,7 +63,7 @@ Every command takes `--help`.
 
 ## Scopes
 
-`-g` / `--global` works on `~/.scrippo` (or `SCRIPPO_HOME`), where files are in `lib/`. Without it the scope is the project: `new` and `install` write to the nearest initialized project's `.scrippo/lib`. The global directory never counts as a project, so run `scrippolib init` in the project root first.
+`-g` / `--global` works on `~/.scrippo` (or `SCRIPPO_HOME`), where files are in `lib/`. Without it the scope is the project: `new` and `install` write to the nearest initialized project's `.scrippo/lib`. The global directory never counts as a project, so run `bloat init` in the project root first.
 
 `update`, `uninstall`, `list`, and `info` look only in the scope you name. See [Project layout](/layout) for how `scrippo` finds files afterwards.
 
@@ -73,7 +79,7 @@ Names start with a letter or `_` and then use letters, digits, `_`, or `-`. An e
 
 `new` and `edit` use the first of:
 
-1. `scrippolib configure editor=<command>`, for example `editor=nvim` or `editor='code --wait'` (`editor=` unsets it).
+1. `bloat configure editor=<command>`, for example `editor=nvim` or `editor='code --wait'` (`editor=` unsets it).
 2. The [`editor` setting of `scrippo`](/configuration#editor).
 3. `nvim`, then `$VISUAL`, `$EDITOR`, `vim`, `vi`, and `nano`.
 
@@ -87,8 +93,8 @@ Write a helper library and use it from a project:
 
 ```bash
 cd myproject
-scrippolib init
-scrippolib new strings                # edit .scrippo/lib/strings.scrippo
+bloat init
+bloat new strings                # edit .scrippo/lib/strings.scrippo
 ```
 
 ```scrippo
@@ -98,20 +104,20 @@ scrippolib new strings                # edit .scrippo/lib/strings.scrippo
 Use something somebody else published:
 
 ```bash
-scrippolib install shell              # a registry name
-scrippolib install -g llm             # available as `scrippo llm` everywhere
-scrippolib update                     # later, pick up new versions
+bloat install shell              # a registry name
+bloat install -g llm             # available as `scrippo llm` everywhere
+bloat update                     # later, pick up new versions
 ```
 
-Share your own: put the files in a Git repository with `@info`, tag a version, and others run `scrippolib install <url>`; or add them to a [registry](/registry) so a bare name works. See [Publishing](/publishing).
+Share your own: put the files in a Git repository with `@info`, tag a version, and others run `bloat install <url>`; or add them to a [registry](/registry) so a bare name works. See [Publishing](/publishing).
 
 ## Environment
 
 | Variable | Effect |
 | --- | --- |
 | `SCRIPPO_HOME` | Replaces `~/.scrippo` for the global scope and the config path. |
-| `SCRIPPOLIB_CONFIG` | Exact path of the `scrippolib` config file. |
-| `SCRIPPOLIB_CORE` | Core binary the wrapper execs. |
+| `BLOAT_CONFIG` | Exact path of the `bloat` config file. |
+| `BLOAT_CORE` | Core binary the wrapper execs. |
 | `SCRIPPO_CONFIG` | `scrippo`'s config file, whose `editor` is the fallback for `new` and `edit`. |
 
 ## Next

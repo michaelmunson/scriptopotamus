@@ -36,7 +36,7 @@ Math values, the ones with spaces around `+ - * / %`, become `$(bc <<< "...")`. 
 
 ## Install sandbox
 
-`scrippolib install` does not compile what it installs. `@hook pre-install` and `@hook post-install` blocks are compiled on their own and run before and after publication.
+`bloat install` does not compile what it installs. `@hook pre-install` and `@hook post-install` blocks are compiled on their own and run before and after publication.
 
 ## Failure
 

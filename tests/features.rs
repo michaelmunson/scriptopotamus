@@ -580,10 +580,10 @@ fn config_id_file_lives_with_the_script_not_the_current_directory() {
         std::fs::create_dir_all(script.parent().unwrap()).unwrap();
         std::fs::write(script, bash).unwrap();
     };
-    // The way scrippolib installs: the real file in the owner's store, plus a link.
-    let install = |owner: &Path, public: &Path, id: &str| {
+    // The way bloat installs: the real file in the owner's store, plus a link.
+    let install = |owner: &Path, public: &Path, id: &str, store: &str| {
         let stored = owner.join(format!(
-            ".scrippolib/scripts/{id}/content/source/scripts/{id}/{id}"
+            "{store}/content/source/scripts/{id}/{id}"
         ));
         build(&stored, id);
         // A `.scrippo` shipped inside the source must not capture the config.
@@ -612,12 +612,22 @@ fn config_id_file_lives_with_the_script_not_the_current_directory() {
     };
 
     let global = home.join(".scrippo");
-    for script in install(&global, &global.join("scripts"), "installed") {
+    for script in install(
+        &global,
+        &global.join("lib"),
+        "installed",
+        ".bloat/installs/installed",
+    ) {
         check(&script, "installed", &global, None);
     }
     let project = root.join("project");
     let local = project.join(".scrippo");
-    for script in install(&local, &project.join("tools"), "local") {
+    for script in install(
+        &local,
+        &project.join("tools"),
+        "local",
+        ".scrippolib/scripts/local",
+    ) {
         check(&script, "local", &local, None);
     }
     for (script, id) in [

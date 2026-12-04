@@ -68,14 +68,14 @@ const BUILTINS = {
   usage: { signature: '@usage [code<int=1>] [--no-exit]', description: 'Print usage for the current scope, including #? documentation. Exit with code unless --no-exit is given.', macro: true, snippet: 'usage ${1:0}' },
   hook: {
     signature: '@hook exec|exit|pre-install|post-install [-a code[=name]]\n  body',
-    description: 'Run your logic around command execution. `@hook exec` runs before a command (or, at the top level, before any command). `@hook exit` runs after it, with `code` (the exit status) available through `-a code` or `-a code=name`. Allowed at the top level or directly inside a command. Before hooks run outermost first; exit hooks run innermost first. `@hook pre-install` and `@hook post-install` run while the file is installed with `scrippolib`, before and after publication; they are top-level only and take no arguments.',
+    description: 'Run your logic around command execution. `@hook exec` runs before a command (or, at the top level, before any command). `@hook exit` runs after it, with `code` (the exit status) available through `-a code` or `-a code=name`. Allowed at the top level or directly inside a command. Before hooks run outermost first; exit hooks run innermost first. `@hook pre-install` and `@hook post-install` run while the file is installed with `bloat`, before and after publication; they are top-level only and take no arguments.',
     macro: true,
     snippet: 'hook ${1|exec,exit,pre-install,post-install|}\n  ${2:echo "hook"}',
     flags: ['-a', '--args'],
   },
   import: {
     signature: '@import path [--as .command|function]',
-    description: 'Inlines another scrippo or bash file, or a standard library (`scrippo/*`, `scrippo/io`, `scrippo/types`, `scrippo/path`, or `config`). Relative paths and globs resolve from the importing file. Each file is imported once per scope. A bare name finds `<name>.scrippo` in the project `.scrippo/lib` (see `scrippolib init`), then `~/.scrippo/lib` and `~/.scrippo/scripts`. Any file can be imported; an imported root command `.()` is left out when the importer has its own. Use `--as .command` or `--as function` to wrap the imported file.',
+    description: 'Inlines another scrippo or bash file, or a standard library (`scrippo/*`, `scrippo/io`, `scrippo/types`, `scrippo/path`, or `config`). Relative paths and globs resolve from the importing file. Each file is imported once per scope. A bare name finds `<name>.scrippo` in the project `.scrippo/lib` (see `bloat init`), then `~/.scrippo/lib` and `~/.scrippo/scripts`. Any file can be imported; an imported root command `.()` is left out when the importer has its own. Use `--as .command` or `--as function` to wrap the imported file.',
     macro: true,
     snippet: 'import ${1:scrippo/*}',
     flags: [],

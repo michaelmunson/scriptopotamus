@@ -25,7 +25,7 @@ Always update the skills when a change touches anything they describe. The agent
 - Syntax, types, values, control flow, functions: `syntax/SKILL.md`
 - Commands, parameters, usage text, `@inherit`, `@hook exec`/`exit`: `commands/SKILL.md`
 - Standard library (`prt`, `input`, `throw`, `list`, `dict`, `str`, `here`, `config`): `stdlib/SKILL.md`
-- Imports, packages, `@info`, `scrippolib`, install hooks, publishing: `packages/SKILL.md`
+- Imports, packages, `@info`, `bloat`, install hooks, publishing: `packages/SKILL.md`
 - CLI flags, config, shell integration, environment, errors: `tooling/SKILL.md`
 
 Add a new nested directory with its own `SKILL.md` (and a row in the router table) when a topic does not fit one of these.

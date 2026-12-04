@@ -1,9 +1,9 @@
 ---
 title: Installing
-description: Sources, versions, and what scrippolib install writes to disk.
+description: Sources, versions, and what bloat install writes to disk.
 ---
 
-This page is the reference for `scrippolib install`, `update`, `uninstall`, `list`, and `info`: what a source is, how versions are chosen, and what ends up on disk. The commands and scopes are introduced on [scrippolib](/scrippolib).
+This page is the reference for `bloat install`, `update`, `uninstall`, `list`, and `info`: what a source is, how versions are chosen, and what ends up on disk. The commands and scopes are introduced on [bloat](/bloat).
 
 ## What `<name>` means
 
@@ -36,7 +36,7 @@ Installing parses each entry but does not compile or run it. Its imports are res
 <destination>/                           # .scrippo/lib, or ~/.scrippo/lib with -g
 └── greet.scrippo
 
-<root>/.scrippolib/installs/<id>/content/
+<root>/.bloat/installs/<id>/content/
 ├── source/
 └── install.json
 ```
@@ -45,11 +45,11 @@ Installing parses each entry but does not compile or run it. Its imports are res
 
 `install.json` records the repository, registry (if any), tag, commit, and each entry's metadata. `<id>` is the entry name for registry installs and the source basename (without `.git`) otherwise.
 
-Existing public files are never overwritten; `install` points you at `update` when the name is already installed. Publication takes a directory lock, `.scrippo-install.lock`. Validation finishes before anything is published, and a failed install deletes only what it created. A failed update restores the previous version. `uninstall` removes an entry's public file; when a source's last entry goes, its snapshot goes too. Files made with `scrippolib new` are not installs, so `uninstall` leaves them alone.
+Existing public files are never overwritten; `install` points you at `update` when the name is already installed. Publication takes a directory lock, `.scrippo-install.lock`. Validation finishes before anything is published, and a failed install deletes only what it created. A failed update restores the previous version. `uninstall` removes an entry's public file; when a source's last entry goes, its snapshot goes too. Files made with `bloat new` are not installs, so `uninstall` leaves them alone.
 
 ## Installs from earlier versions
 
-Earlier versions installed "packages" and "scripts" separately, under `.scrippolib/packages/` (as compiled `<name>.bash` files) and `.scrippolib/scripts/` (linked into `~/.scrippo/scripts` or the directory you installed from). `list`, `info`, `update`, and `uninstall` still handle them. Updating one moves it to `installs/` and leaves its files where they are, so a compiled `<name>.bash` is replaced by a `<name>.scrippo` link. Installs made with the still older `.scrippo-installed/` layout are not picked up; reinstall them.
+`list`, `info`, `update`, and `uninstall` work with the previous install store, including older packages published as compiled `<name>.bash` files and scripts linked into `~/.scrippo/scripts` or the directory you installed from. A successful update moves the snapshot into `.bloat/installs/` and publishes a `<name>.scrippo` link in the original destination. Reinstall files from the older `.scrippo-installed/` layout.
 
 ## Install hooks
 
@@ -66,6 +66,6 @@ An installable file can run its own logic while it is installed, with `@hook pre
   -> "finished"
 ```
 
-`pre-install` runs before anything is published. `post-install` runs after the public files exist. For each selected entry, in sorted path order, `scrippolib` runs that file's hooks in the order written. Each hook runs as a small script made from the file's `@import` lines plus the hook body, with the source snapshot as the working directory and `_SCRIPPO_FILE` set to the entry. Commands, variables, and functions in the file are not available to the hook. Hooks run on updates too.
+`pre-install` runs before anything is published. `post-install` runs after the public files exist. For each selected entry, in sorted path order, `bloat` runs that file's hooks in the order written. Each hook runs as a small script made from the file's `@import` lines plus the hook body, with the source snapshot as the working directory and `_SCRIPPO_FILE` set to the entry. Commands, variables, and functions in the file are not available to the hook. Hooks run on updates too.
 
 A failing hook fails the install. A `pre-install` failure happens before publication. A `post-install` failure rolls the publication back. The hooks are not part of the compiled output.

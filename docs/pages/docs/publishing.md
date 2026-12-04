@@ -1,9 +1,9 @@
 ---
 title: Publishing
-description: Lay out a repository so scrippolib can install it, or add it to a registry.
+description: Lay out a repository so bloat can install it, or add it to a registry.
 ---
 
-Publishing is a Git tag on a repository of `.scrippo` files. There is no build hook on the Git host. [`scrippolib`](/scrippolib) clones the tag and reads `@info`. To make an entry installable by bare name, add it to a [registry](/registry) as well.
+Publishing is a Git tag on a repository of `.scrippo` files. There is no build hook on the Git host. [`bloat`](/bloat) clones the tag and reads `@info`. To make an entry installable by bare name, add it to a [registry](/registry) as well.
 
 ## Layout
 
@@ -44,16 +44,16 @@ git tag v1.2.0
 git push origin HEAD --tags
 ```
 
-The installer selects the highest stable `MAJOR.MINOR.PATCH` tag, with or without a `v` prefix. Tags that are not exactly that shape, including prereleases, are ignored. Callers can pin a tag with `scrippolib install --tag v1.2.0`.
+The installer selects the highest stable `MAJOR.MINOR.PATCH` tag, with or without a `v` prefix. Tags that are not exactly that shape, including prereleases, are ignored. Callers can pin a tag with `bloat install --tag v1.2.0`.
 
 Every selected entry's `@info --version` must equal that tag. One repository tag is one version for every entry installed from it.
 
 ## What callers run
 
 ```bash
-scrippolib install https://github.com/example/helpers.git
-scrippolib install -g https://github.com/example/helpers.git
-scrippolib update
+bloat install https://github.com/example/helpers.git
+bloat install -g https://github.com/example/helpers.git
+bloat update
 ```
 
 After an install, `@import is-even` and `scrippo greet` work from the project or from anywhere, depending on `-g`. A `greet.scrippo` in or above the current directory is closer than the installed one.
@@ -62,4 +62,4 @@ Entries that import each other should use relative paths, or sit where an instal
 
 ## Publish to a registry
 
-A bare name such as `scrippolib install is-even` comes from a registry, which is not tagged: commit the file with `@info` to the registry's default branch and raise `--version` to ship a change. See [Registry](/registry).
+A bare name such as `bloat install is-even` comes from a registry, which is not tagged: commit the file with `@info` to the registry's default branch and raise `--version` to ship a change. See [Registry](/registry).

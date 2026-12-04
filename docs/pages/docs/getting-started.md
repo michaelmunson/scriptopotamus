@@ -79,9 +79,9 @@ scrippo greet.scrippo
 
 If the file also defines commands, those top-level statements still run first, and then the first argument selects a command. Prefer keeping executable work inside functions and commands so importing the file does not run it. See [Commands](/commands) and [Imports](/imports).
 
-## Start a file with scrippolib
+## Start a file with bloat
 
-`scrippolib new hello` writes a starter `.scrippo/lib/hello.scrippo` in an initialized project, and `scrippolib new -g hello` puts it in `~/.scrippo/lib` so `scrippo hello` finds it from anywhere. `scrippolib` also installs other people's files. See [scrippolib](/scrippolib).
+`bloat new hello` writes a starter `.scrippo/lib/hello.scrippo` in an initialized project, and `bloat new -g hello` puts it in `~/.scrippo/lib` so `scrippo hello` finds it from anywhere. `bloat` also installs other people's files. See [bloat](/bloat).
 
 ## When something fails
 

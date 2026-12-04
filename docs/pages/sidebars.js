@@ -37,10 +37,10 @@ const sidebars = {
     },
     {
       type: 'category',
-      label: 'scrippolib',
+      label: 'bloat',
       collapsed: false,
       items: [
-        'scrippolib',
+        'bloat',
         'installing',
         'registry',
         'publishing',

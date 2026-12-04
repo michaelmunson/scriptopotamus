@@ -1,5 +1,13 @@
 use anyhow::{Context, Result, bail};
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+
+pub const INSTALL_STORE: &str = ".bloat";
+pub const LEGACY_INSTALL_STORE: &str = ".scrippolib";
+
+pub fn is_install_store(name: &OsStr) -> bool {
+    name == INSTALL_STORE || name == LEGACY_INSTALL_STORE
+}
 
 /// Override with `SCRIPPO_HOME`. Default: `$HOME/.scrippo`.
 pub fn scrippo_home() -> Result<PathBuf> {
@@ -63,7 +71,7 @@ pub fn require_project_scrippo_dir(start: &Path) -> Result<PathBuf> {
             file.display()
         );
     }
-    bail!("run `scrippolib init` to initialize your environment");
+    bail!("run `bloat init` to initialize your environment");
 }
 
 /// Initialize this directory, even when a parent already has an environment.
@@ -133,28 +141,27 @@ pub fn global_search_dirs() -> Vec<PathBuf> {
 
 /// The directories an `@import <name>` in the file `from` searches, in order.
 ///
-/// A file installed by `scrippolib` is a link into a snapshot of its source,
-/// `<.scrippo>/.scrippolib/.../content/source/`. It first sees what came with it in that
+/// A file installed by `bloat` is a link into a snapshot of its source,
+/// `<.scrippo>/.bloat/.../content/source/`. It first sees what came with it in that
 /// snapshot, then the lib of the `.scrippo` directory it was installed into.
 pub fn import_search_dirs(from: &Path) -> Vec<PathBuf> {
     let mut dirs = Vec::new();
-    let snapshot = from.ancestors().find(|dir| {
-        dir.ends_with("content/source")
-            && dir
-                .components()
-                .any(|part| part.as_os_str() == ".scrippolib")
-    });
+    let snapshot = from
+        .ancestors()
+        .filter(|dir| dir.ends_with("content/source"))
+        .find_map(|dir| {
+            let store = dir
+                .ancestors()
+                .find(|ancestor| ancestor.file_name().is_some_and(is_install_store))?;
+            Some((dir, store))
+        });
     match snapshot {
-        Some(snapshot) => {
+        Some((snapshot, store)) => {
             dirs.extend(from.parent().map(Path::to_path_buf));
             dirs.push(snapshot.to_path_buf());
             dirs.push(snapshot.join("packages"));
             dirs.push(snapshot.join(".scrippo/lib"));
-            let store = snapshot
-                .ancestors()
-                .find(|dir| dir.file_name().is_some_and(|name| name == ".scrippolib"))
-                .and_then(Path::parent);
-            dirs.extend(store.map(|store| store.join("lib")));
+            dirs.extend(store.parent().map(|owner| owner.join("lib")));
         }
         None => dirs.extend(local_lib_dir(from)),
     }

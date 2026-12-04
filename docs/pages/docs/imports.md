@@ -48,11 +48,11 @@ A path with no `/` and no `.` is a name. Lookup order:
 
 In each directory, `<name>.scrippo` wins over a plain bash `<name>.bash`.
 
-The project is the nearest ancestor directory that contains a `.scrippo` directory, starting from the file that contains the import, excluding the global directory (`~/.scrippo` or `SCRIPPO_HOME`). `scrippolib init` creates a project environment in the current directory. Global imports still work without a project environment. The current directory is not searched by name; import a file there by path.
+The project is the nearest ancestor directory that contains a `.scrippo` directory, starting from the file that contains the import, excluding the global directory (`~/.scrippo` or `SCRIPPO_HOME`). `bloat init` creates a project environment in the current directory. Global imports still work without a project environment. The current directory is not searched by name; import a file there by path.
 
 A missing name is a compile error that lists these directories.
 
-A file [installed](/installing) by `scrippolib` looks first at what came with it: its own directory, then the source's root, `packages/`, and `.scrippo/lib/`. After those it searches the lib it was installed into and the global directories.
+A file [installed](/installing) by `bloat` looks first at what came with it: its own directory, then the source's root, `packages/`, and `.scrippo/lib/`. After those it searches the lib it was installed into and the global directories.
 
 ## Files and globs
 

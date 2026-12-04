@@ -59,8 +59,8 @@ Completion of `scrippo` itself follows the wrapper's modes. After you choose a m
 
 ## editor
 
-`scrippolib new` and `scrippolib edit` open files with this command unless [`scrippolib` has its own `editor`](/scrippolib#editor). For example, `scrippo --configure editor="nvim"` followed by `scrippolib new -g myfile` opens the new file in Neovim.
+`bloat new` and `bloat edit` open files with this command unless [`bloat` has its own `editor`](/bloat#editor). For example, `scrippo --configure editor="nvim"` followed by `bloat new -g myfile` opens the new file in Neovim.
 
-The command runs through Bash with the file path appended as one quoted argument. Arguments and quoted executable paths are supported, for example `scrippo --configure editor="cursor --wait"`. Scrippo inherits the terminal and waits for the editor command to finish. A launch failure or nonzero exit reports an error and preserves the created file. Existing files are never opened or overwritten by `scrippolib new`.
+The command runs through Bash with the file path appended as one quoted argument. Arguments and quoted executable paths are supported, for example `scrippo --configure editor="cursor --wait"`. Scrippo inherits the terminal and waits for the editor command to finish. A launch failure or nonzero exit reports an error and preserves the created file. Existing files are never opened or overwritten by `bloat new`.
 
 Use `scrippo --configure editor=` to disable opening. An unset editor also leaves creation without opening a program.
