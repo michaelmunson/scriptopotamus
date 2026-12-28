@@ -36,7 +36,7 @@ That writes `target/release/scrippo` and `target/release/scrippo-core`.
 make install
 ```
 
-This copies both binaries to `/usr/local/bin` and links `scriptopotamus` to `scrippo`. If `/usr/local/bin` is not writable:
+This copies both binaries to `~/.local/bin` and links `scriptopotamus` to `scrippo` (override with `INSTALL_DIR`). To install system-wide into `/usr/local/bin`:
 
 ```bash
 make sudo-install

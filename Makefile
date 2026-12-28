@@ -28,15 +28,19 @@ test-nvim:
 run: build
 	target/debug/scrippo
 
+INSTALL_DIR ?= $(HOME)/.local/bin
+
 install: build-release
-	install -m 755 target/release/scrippo-core /usr/local/bin/scrippo-core
-	install -m 755 target/release/scrippo /usr/local/bin/scrippo
-	ln -sf scrippo /usr/local/bin/scriptopotamus
+	mkdir -p "$(INSTALL_DIR)"
+	install -m 755 target/release/scrippo-core "$(INSTALL_DIR)/scrippo-core"
+	install -m 755 target/release/scrippo "$(INSTALL_DIR)/scrippo"
+	ln -sfn scrippo "$(INSTALL_DIR)/scriptopotamus"
 
 sudo-install: build-release
+	sudo mkdir -p /usr/local/bin
 	sudo install -m 755 target/release/scrippo-core /usr/local/bin/scrippo-core
 	sudo install -m 755 target/release/scrippo /usr/local/bin/scrippo
-	sudo ln -sf scrippo /usr/local/bin/scriptopotamus
+	sudo ln -sfn scrippo /usr/local/bin/scriptopotamus
 
 NVIM_PACK_DIR ?= $(or $(XDG_DATA_HOME),$(HOME)/.local/share)/nvim/site/pack/scriptopotamus/start
 

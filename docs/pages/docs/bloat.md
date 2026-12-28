@@ -38,7 +38,7 @@ From a clone of [`bloat`](https://github.com/michaelmunson/bloat), next to a clo
 ```bash
 make build         # cargo build, then compile the wrapper to target/debug/bloat
 make test
-make install       # bloat and bloat-core into /usr/local/bin
+make install       # bloat and bloat-core into ~/.local/bin (override with INSTALL_DIR)
 ```
 
 Set `BLOAT_CORE` to run a different core binary. `bloat install` needs Bash to validate the compiled entry. Git sources also need Git.
