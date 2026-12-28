@@ -117,7 +117,7 @@ bloat info <name> [-g]
 bloat configure [registry=<url>] [editor=<command>]
 ```
 
-* `-g` targets `~/.scrippo`; without it, installs go to the project's `.scrippo/lib` (needs `bloat init`)
+* `-g` targets `~/.scrippo`; without it, installs go to the project's `.scrippo/lib` (needs `bloat init`). Running `install`, `update`, or `uninstall` directly from `$HOME` automatically uses the global scope
 * a bare name (`shell`) or exact relative path (`llm/shellm`, nested `a/b/c`) is a registry lookup without recursive search: `<name>` installs `<name>/<name>.scrippo`; `<dir>/<script>` installs `<dir>/<script>.scrippo` (or `<dir>/<script>/<script>.scrippo`). For a local directory with that name write `./name`
 * `--as <alias>` installs a single entry under `<alias>.scrippo` (rejecting reserved names `scrippo`/`bloat`) and preserves the alias across `update`, `info`, `list`, and `uninstall`
 * a Git URL or directory installs **every** `.scrippo` file whose top `@info` has `--name` and `--version`; the others are support files and skipped. Names must be unique within a source

@@ -65,7 +65,7 @@ Every command takes `--help`.
 
 ## Scopes
 
-`-g` / `--global` works on `~/.scrippo` (or `SCRIPPO_HOME`), where files are in `lib/`. Without it the scope is the project: `new` and `install` write to the nearest initialized project's `.scrippo/lib`. The global directory never counts as a project, so run `bloat init` in the project root first.
+`-g` / `--global` works on `~/.scrippo` (or `SCRIPPO_HOME`), where files are in `lib/`. Without it the scope is the project: `new` and `install` write to the nearest initialized project's `.scrippo/lib`. The global directory never counts as a project, so run `bloat init` in the project root first. Running `install`, `update`, or `uninstall` directly from your home directory (`$HOME`) is automatically treated as global.
 
 `update`, `uninstall`, `list`, and `info` look only in the scope you name. See [Project layout](/layout) for how `scrippo` finds files afterwards.
 
