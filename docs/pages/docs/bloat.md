@@ -10,8 +10,10 @@ bloat init                       # create .scrippo in this directory
 bloat new greet                  # start a file
 bloat edit greet                 # open it again
 bloat delete greet               # remove it, after asking
-bloat install shell              # from the registry
-bloat install -g shell           # into ~/.scrippo
+bloat install shell              # from the registry (shell/shell.scrippo)
+bloat install llm/shellm         # another script inside the llm/ directory
+bloat install tropolab --as tropo # install under a different local name
+bloat install -g llm             # into ~/.scrippo
 bloat install https://github.com/owner/helpers.git
 bloat install ./helpers          # a plain directory
 bloat update                     # everything installed here
@@ -51,9 +53,9 @@ Set `BLOAT_CORE` to run a different core binary. `bloat install` needs Bash to v
 | `new <name> [-g]` | Create `.scrippo/lib/<name>.scrippo` (`-g`: `~/.scrippo/lib`) and open it. |
 | `edit <name> [-g]` | Open a file you wrote. |
 | `delete <name> [-g]` | Delete a file you wrote, after asking. |
-| `install <name> [-g] [--tag VERSION]` | Install the files that a registry name, repository, or directory provides. |
-| `update [<name>] [-g]` | Upgrade one install, or everything in the scope, to the newest version of the source it came from. |
-| `uninstall <name> [-g]` | Remove an installed file. |
+| `install <name>... [-g] [--tag VERSION] [--as ALIAS]` | Install files from registry paths, repositories, or directories (`--as` renames a single install). |
+| `update [<name>...] [-g]` | Upgrade one or more installs, `scrippo`, or everything in the scope. |
+| `uninstall <name>... [-g]` | Remove one or more installed files. |
 | `list [-g]` | List what is installed, with versions and origins. |
 | `info <name> [-g]` | Show an installed entry's metadata, or the registry's entry when it is not installed. |
 | `configure [<key>=<value>]` | Print settings, or set them: `registry`, `editor`. |

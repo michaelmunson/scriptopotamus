@@ -327,6 +327,9 @@ do
   r = at(with_line('@import scrippo/* --as '))
   check('import scope', r and has(labels(r), '.command'), vim.inspect(labels(r)))
 
+  r = at({ '@import scrippo/*', '' })
+  check('scrippo/* includes config', r and has(labels(r), 'config') and has(labels(r), 'prt'), vim.inspect(labels(r)))
+
   r = at(with_line(''))
   check('command position', r and has(labels(r), 'greet') and has(labels(r), 'helper') and has(labels(r), 'prt') and has(labels(r), '@import') and has(labels(r), 'if') and has(labels(r), 'for'), vim.inspect(labels(r)))
   check('std not imported', r and not has(labels(r), 'list') and not has(labels(r), 'here'), vim.inspect(labels(r)))

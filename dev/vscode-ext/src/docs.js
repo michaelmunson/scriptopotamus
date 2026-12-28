@@ -124,7 +124,7 @@ const TYPES = {
 
 const PACKAGES = [
   { path: 'shell', detail: 'shell(text)', description: 'Editable input in the calling shell; requires shell integration.' },
-  { path: 'scrippo/*', detail: 'io, types, path', description: 'The io, types, and path modules.' },
+  { path: 'scrippo/*', detail: 'io, types, path, config', description: 'All built-in standard library modules (io, types, path, and config).' },
   { path: 'scrippo/io', detail: 'throw, prt, input', description: 'Styled printing, prompts, and throw.' },
   { path: 'scrippo/types', detail: 'list, dict, str', description: 'List, dict, and string helpers.' },
   { path: 'scrippo/path', detail: 'here', description: 'The running script directory or file.' },
@@ -134,7 +134,7 @@ const PACKAGES = [
 const PACKAGE_MODULES = {
   'shell': ['shell'],
   'shell.scrippo': ['shell'],
-  'scrippo/*': ['io', 'types', 'path'],
+  'scrippo/*': ['io', 'types', 'path', 'config'],
   'scrippo/io': ['io'],
   'scrippo/types': ['types'],
   'scrippo/path': ['path'],

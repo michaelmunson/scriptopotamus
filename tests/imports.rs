@@ -190,6 +190,16 @@ fn builtin_modules_import_by_package_name_or_star() {
             "{path}"
         );
     }
+
+    let star = compile_source(Path::new("star.scrippo"), "@import scrippo/*\n").unwrap();
+    assert!(star.contains("function config {"), "{star}");
+
+    let combined = compile_source(
+        Path::new("combined.scrippo"),
+        "@import scrippo/*\n@import scrippo/config\n@import config\n",
+    )
+    .unwrap();
+    assert_eq!(combined.matches("function config {").count(), 1, "{combined}");
 }
 
 #[test]

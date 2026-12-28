@@ -242,14 +242,23 @@ fn import_pattern(
             line,
             format!(
                 "@import: {pattern} was removed; import scrippo/io, scrippo/types, scrippo/path, \
-                 or scrippo/config, or use scrippo/* for io, types, and path"
+                 or scrippo/config, or use scrippo/* for all of them"
             ),
         ));
     }
 
-    if let Some(stmts) = resolve_stdlib(&pattern)? {
-        for stmt in stmts {
-            merge_stmt(ctx, body, stmt, line)?;
+    if let Some(modules) = resolve_stdlib_modules(&pattern) {
+        let virtual_path = Path::new("<stdlib>");
+        for (module_name, source) in modules {
+            if !ctx
+                .imported
+                .insert(PathBuf::from(format!("<stdlib>/{module_name}")))
+            {
+                continue;
+            }
+            for stmt in parse::parse_source(virtual_path, source)?.body {
+                merge_stmt(ctx, body, stmt, line)?;
+            }
         }
         return Ok(());
     }
@@ -305,32 +314,19 @@ fn is_removed_std_path(pattern: &str) -> bool {
     matches!(pattern, "scrippo/std" | "scrippo/std.scrippo") || pattern.starts_with("scrippo/std/")
 }
 
-fn resolve_stdlib(pattern: &str) -> Result<Option<Vec<Stmt>>> {
-    let virtual_path = Path::new("<stdlib>");
+fn resolve_stdlib_modules(pattern: &str) -> Option<Vec<(&'static str, &'static str)>> {
     match pattern {
-        "scrippo/*" => {
-            let mut all = Vec::new();
-            let io = parse::parse_source(virtual_path, STD_IO)?;
-            let types = parse::parse_source(virtual_path, STD_TYPES)?;
-            let path = parse::parse_source(virtual_path, STD_PATH)?;
-            all.extend(io.body);
-            all.extend(types.body);
-            all.extend(path.body);
-            Ok(Some(all))
-        }
-        "scrippo/io" => {
-            Ok(Some(parse::parse_source(virtual_path, STD_IO)?.body))
-        }
-        "scrippo/types" => {
-            Ok(Some(parse::parse_source(virtual_path, STD_TYPES)?.body))
-        }
-        "scrippo/path" => {
-            Ok(Some(parse::parse_source(virtual_path, STD_PATH)?.body))
-        }
-        "config" | "scrippo/config" => {
-            Ok(Some(parse::parse_source(virtual_path, STD_CONFIG)?.body))
-        }
-        _ => Ok(None),
+        "scrippo/*" => Some(vec![
+            ("io", STD_IO),
+            ("types", STD_TYPES),
+            ("path", STD_PATH),
+            ("config", STD_CONFIG),
+        ]),
+        "scrippo/io" => Some(vec![("io", STD_IO)]),
+        "scrippo/types" => Some(vec![("types", STD_TYPES)]),
+        "scrippo/path" => Some(vec![("path", STD_PATH)]),
+        "config" | "scrippo/config" => Some(vec![("config", STD_CONFIG)]),
+        _ => None,
     }
 }
 

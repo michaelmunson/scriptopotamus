@@ -7,14 +7,14 @@ This page is the reference for `bloat install`, `update`, `uninstall`, `list`, a
 
 ## What `<name>` means
 
-- A bare name such as `shell` is looked up in the configured registry.
-- Anything else is a source: a Git URL, a path to a Git checkout, or a plain directory. Use `./helpers` for a directory whose name is also a valid registry name.
+- A bare name (`shell`) or slash-separated registry path (`llm/shellm`) is looked up in the configured registry at its exact path (`shell/shell.scrippo`, `llm/shellm.scrippo`).
+- Anything else is a source: a Git URL, a path to a Git checkout, or a plain directory. Use `./helpers` for a directory whose name is also a valid registry path.
 
-With a source, every `.scrippo` file whose `@info` declares `--name` and `--version` is installed. The other files are support files. A registry name installs the entry with that name.
+With a source, every `.scrippo` file whose `@info` declares `--name` and `--version` is installed. The other files are support files. A registry path installs the exact entry at that path. Pass `--as <alias>` when installing a single entry to publish it under `<alias>.scrippo` instead of its `@info --name`.
 
 ## The registry
 
-A bare name is installed from the configured registry. Layout, configuration, and versions are on [Registry](/registry).
+A bare name or exact registry path is installed from the configured registry. Layout, configuration, and versions are on [Registry](/registry).
 
 ## Git and directory sources
 

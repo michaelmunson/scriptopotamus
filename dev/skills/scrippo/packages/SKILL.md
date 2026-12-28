@@ -109,16 +109,17 @@ Text values: bare word of `[A-Za-z0-9_.-+/:@]`, or quoted; double-quoted values 
 ## bloat
 
 ```bash
-bloat install <name> [-g] [--tag vX.Y.Z]   # registry name, git URL, or ./directory
-bloat update [<name>] [-g]
-bloat uninstall <name> [-g]
+bloat install <name>... [-g] [--tag vX.Y.Z] [--as <alias>] # registry path, git URL, or ./directory
+bloat update [<name>...] [-g]
+bloat uninstall <name>... [-g]
 bloat list [-g]
 bloat info <name> [-g]
 bloat configure [registry=<url>] [editor=<command>]
 ```
 
 * `-g` targets `~/.scrippo`; without it, installs go to the project's `.scrippo/lib` (needs `bloat init`)
-* a bare name (`[A-Za-z0-9_-]`) is a registry lookup; for a local directory with that name write `./name`
+* a bare name (`shell`) or exact relative path (`llm/shellm`, nested `a/b/c`) is a registry lookup without recursive search: `<name>` installs `<name>/<name>.scrippo`; `<dir>/<script>` installs `<dir>/<script>.scrippo` (or `<dir>/<script>/<script>.scrippo`). For a local directory with that name write `./name`
+* `--as <alias>` installs a single entry under `<alias>.scrippo` (rejecting reserved names `scrippo`/`bloat`) and preserves the alias across `update`, `info`, `list`, and `uninstall`
 * a Git URL or directory installs **every** `.scrippo` file whose top `@info` has `--name` and `--version`; the others are support files and skipped. Names must be unique within a source
 * one source is one install: its entries share a version and update together
 * Git sources use the highest stable `MAJOR.MINOR.PATCH` tag (with or without `v`), `--tag` pins one; every entry's `@info --version` must equal the tag; registries/directories use `@info --version`
@@ -146,7 +147,7 @@ Top level of an installable file only, no arguments. Each runs as a small script
 2. set each entry's `--version`, then `git tag vX.Y.Z && git push origin HEAD --tags`
 3. consumers run `bloat install <git-url>`
 
-For bare-name installs, commit the file to a registry's default branch (any layout) and raise `--version` to ship changes; registries are not tagged. Inside a registry, import siblings with paths relative to the entry (`@import ../llm/llm.scrippo`). A file without `--name` and `--version` is invisible to `install`/`info`/`update` ("not found in registry"). Never commit symlinks, submodules or Git worktrees into an installable repo.
+For registry installs, commit the file at `<name>/<name>.scrippo` (or `<dir>/<script>.scrippo` for extra scripts in a directory) on the registry's default branch and raise `--version` to ship changes; registries are not tagged. Inside a registry, import siblings with paths relative to the entry (`@import ../llm/llm.scrippo`). A file without `--name` and `--version` cannot be installed. Never commit symlinks, submodules or Git worktrees into an installable repo.
 
 ## Workflows
 

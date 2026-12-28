@@ -14,7 +14,7 @@ Built into the compiler; no install needed. Reference: [docs/pages/docs/standard
 ## Importing
 
 ```scrippo
-@import scrippo/*       # io + types + path (NOT config)
+@import scrippo/*       # io + types + path + config
 @import scrippo/io      # prt, input, throw
 @import scrippo/types   # list, dict, str
 @import scrippo/path    # here

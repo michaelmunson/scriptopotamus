@@ -110,7 +110,8 @@ test('stdlib functions complete only after their package is imported', () => {
   assert.ok(!labels(SOURCE, 'pr').includes('prt'));
   const all = labels(['@import scrippo/*'], 'pr');
   assert.ok(all.includes('prt') && all.includes('throw') && all.includes('input'));
-  assert.ok(all.includes('list') && all.includes('dict') && all.includes('str') && all.includes('here'));
+  assert.ok(all.includes('list') && all.includes('dict') && all.includes('str') && all.includes('here') && all.includes('config'));
+  assert.deepEqual(labels(['@import scrippo/*'], 'config --'), ['--init', '--force', '-f', '--default', '--interactive', '--assign']);
   const io = labels(['@import scrippo/io'], 't');
   assert.ok(io.includes('throw') && io.includes('prt') && !io.includes('list') && !io.includes('here'));
   const types = labels(['@import "scrippo/types" # types only'], 'l');

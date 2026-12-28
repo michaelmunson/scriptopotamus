@@ -32,9 +32,9 @@ These paths are built into the compiler:
 | `scrippo/types` | `list`, `dict`, `str` |
 | `scrippo/path` | `here` |
 | `scrippo/config` or `config` | `config` |
-| `scrippo/*` | `scrippo/io`, `scrippo/types`, and `scrippo/path`, in that order |
+| `scrippo/*` | `scrippo/io`, `scrippo/types`, `scrippo/path`, and `scrippo/config`, in that order |
 
-`scrippo/*` does not include `config`; import it by name. `config` always refers to the built-in module, so a file called `config.scrippo` cannot be imported by that name. The helpers are documented in [Standard library](/standard-library).
+`config` always refers to the built-in module, so a file called `config.scrippo` cannot be imported by that name. The helpers are documented in [Standard library](/standard-library).
 
 The `scrippo/std` paths (`scrippo/std`, `scrippo/std/io`, `scrippo/std/*`, and the rest of that prefix) were removed. Importing one is a compile error that names the replacements: use `scrippo/*` in place of `scrippo/std`, and drop `std/` from a module path, so `scrippo/std/io` becomes `scrippo/io`.
 

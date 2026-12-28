@@ -77,7 +77,7 @@ M.BUILTINS = {
   },
   import = {
     signature = '@import path [--as .command|function]',
-    description = 'Inlines another scrippo or bash file, or a standard library (`scrippo/*`, `scrippo/io`, `scrippo/types`, `scrippo/path`). Relative paths and globs resolve from the importing file. Each file is imported once per scope. Bloat bundles source files reached through @import when it installs an entry. A bare name finds `<name>.scrippo` in the project `.scrippo/lib` (see `bloat init`), then `~/.scrippo/lib` and `~/.scrippo/scripts`. Any file can be imported; an imported root command `.()` is left out when the importer has its own. Use `--as .command` or `--as function` to wrap the imported file.',
+    description = 'Inlines another scrippo or bash file, or a standard library (`scrippo/*`, `scrippo/io`, `scrippo/types`, `scrippo/path`, `scrippo/config`). Relative paths and globs resolve from the importing file. Each file is imported once per scope. Bloat bundles source files reached through @import when it installs an entry. A bare name finds `<name>.scrippo` in the project `.scrippo/lib` (see `bloat init`), then `~/.scrippo/lib` and `~/.scrippo/scripts`. Any file can be imported; an imported root command `.()` is left out when the importer has its own. Use `--as .command` or `--as function` to wrap the imported file.',
     macro = true,
     snippet = 'import ${1:scrippo/*}',
     flags = {},
@@ -125,7 +125,7 @@ M.TYPES = {
 M.TYPE_NAMES = { 'int', 'float', 'str', 'bool', 'list', 'dict', 'any' }
 
 M.PACKAGES = {
-  { path = 'scrippo/*', detail = 'io, types, path', description = 'The io, types, and path modules.' },
+  { path = 'scrippo/*', detail = 'io, types, path, config', description = 'All built-in standard library modules (io, types, path, and config).' },
   { path = 'scrippo/io', detail = 'throw, prt, input', description = 'Styled printing, prompts, and throw.' },
   { path = 'scrippo/types', detail = 'list, dict, str', description = 'List, dict, and string helpers.' },
   { path = 'scrippo/path', detail = 'here', description = 'The running script directory or file.' },
@@ -133,7 +133,7 @@ M.PACKAGES = {
 }
 
 M.PACKAGE_MODULES = {
-  ['scrippo/*'] = { 'io', 'types', 'path' },
+  ['scrippo/*'] = { 'io', 'types', 'path', 'config' },
   ['scrippo/io'] = { 'io' },
   ['scrippo/types'] = { 'types' },
   ['scrippo/path'] = { 'path' },

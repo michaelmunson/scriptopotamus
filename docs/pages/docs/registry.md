@@ -7,11 +7,13 @@ A registry is what `bloat install shell` searches. It is a Git repository, or a 
 
 ## Use a registry
 
-A bare name (letters, digits, `_`, `-`) is looked up in the configured registry, and the entry with that name is installed.
+A bare name (letters, digits, `_`, `-`) or slash-separated relative path (`llm/shellm`) is looked up in the configured registry at its exact path:
 
 ```bash
-bloat install shell
-bloat info shell                 # what the registry has, before installing
+bloat install shell              # installs shell/shell.scrippo
+bloat install llm/shellm         # installs llm/shellm.scrippo
+bloat install tropolab --as tropo
+bloat info llm/shellm            # what the registry has, before installing
 bloat install -g llm
 ```
 
@@ -29,9 +31,13 @@ Settings live in `~/.scrippo/bloat.config` (`$SCRIPPO_HOME/bloat.config`), or at
 
 ## Layout
 
-The layout is free-form; entries are found by their `@info`, not by path.
+Entries are resolved by exact path; `bloat` does not recursively search the registry:
 
-A file is an entry only if it has `@info` with `--name` and `--version`. A registry file without `@info` is invisible to `install`, `info`, and `update`, which is the usual reason for `'<name>' was not found in registry`. The name must match the file stem. Hidden files and directories are skipped.
+- `bloat install <name>` looks for top-level directory `<name>/` and installs `<name>/<name>.scrippo`.
+- To install another script in that directory, specify its path, e.g. `bloat install llm/shellm` for `llm/shellm.scrippo`.
+- Directories may be nested (`a/b` resolves `a/b.scrippo` or `a/b/b.scrippo`; `a/b/c` resolves `a/b/c.scrippo` or `a/b/c/c.scrippo`), but the exact path must be specified.
+
+A file is an entry only if it has `@info` with `--name` and `--version`. A registry file without `@info` cannot be installed, and the `--name` must match the file stem. Hidden files and directories are skipped.
 
 Bloat includes the registry files reached through `@import` in the entry's bundle. Use a path relative to the importing file for entries in arbitrary directories. For example, `@import ../llm/llm.scrippo` reaches a sibling directory. A bare `@import llm` can also find `llm/llm.scrippo` under the registry root.
 

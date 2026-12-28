@@ -3,13 +3,14 @@ title: Standard library
 description: prt, input, throw, list, dict, str, here, and config.
 ---
 
-The standard library is compiled into `scrippo`: the `io`, `types`, and `path` modules, plus `config`. Import the modules you need, or use `scrippo/*` for the first three:
+The standard library is compiled into `scrippo`: the `io`, `types`, `path`, and `config` modules. Import individual modules or use `scrippo/*` for all of them:
 
 ```scrippo
 @import scrippo/*
 @import scrippo/io
 @import scrippo/types
 @import scrippo/path
+@import scrippo/config
 ```
 
 Importing any of `prt`, `input`, or `throw` causes the compiler to embed the shared bash helpers those functions call. You call the scrippo functions below; the `_scrippo_*` helpers are an implementation detail.
@@ -153,7 +154,7 @@ Prints the directory that contains the running script. `--file` prints the scrip
 @import config
 ```
 
-`config` is imported by name (`config` or `scrippo/config`) and is not included in `scrippo/*`. It needs `jq` on the path.
+`config` is included in `scrippo/*` and can also be imported on its own (`config` or `scrippo/config`). It needs `jq` on the path.
 
 ```scrippo
 config(
