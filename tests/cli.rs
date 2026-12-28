@@ -236,5 +236,8 @@ fn hook_registers_completion_for_scrippo_itself() {
         let text = stdout(&out);
         assert!(text.contains("_SCRIPPO_FILES[scrippo]=@cli"), "{text}");
         assert!(text.contains(registration), "{text}");
+        assert!(text.contains("_SCRIPPO_FILES[bloat]=@bloat"), "{text}");
+        let bloat_reg = registration.replace(" scrippo", " bloat");
+        assert!(text.contains(&bloat_reg), "{text}");
     }
 }

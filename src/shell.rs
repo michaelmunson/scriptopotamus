@@ -49,6 +49,9 @@ pub fn emit_env() -> Result<()> {
             println!("_SCRIPPO_FILES[{name}]={CLI_SELF}");
             println!("_SCRIPPO_PREFIX[{name}]=''");
         }
+        println!("_SCRIPPO_MANAGED+=(bloat)");
+        println!("_SCRIPPO_FILES[bloat]={BLOAT_SELF}");
+        println!("_SCRIPPO_PREFIX[bloat]=''");
     }
     // `alias=` names behave like `scrippo`, with the same completion.
     for name in &cfg.alias {
@@ -88,6 +91,7 @@ pub fn emit_env() -> Result<()> {
                 for name in CLI_NAMES {
                     println!("complete -o filenames -o default -F _scrippo_comp {name}");
                 }
+                println!("complete -o filenames -o default -F _scrippo_comp bloat");
                 for name in &cfg.alias {
                     println!(
                         "complete -o filenames -o default -F _scrippo_comp {}",
@@ -106,6 +110,7 @@ pub fn emit_env() -> Result<()> {
                 for name in CLI_NAMES {
                     println!("compdef -a _scrippo_comp {name}");
                 }
+                println!("compdef -a _scrippo_comp bloat");
                 for name in &cfg.alias {
                     println!("compdef -a _scrippo_comp {}", shell_quote(name));
                 }
@@ -130,6 +135,17 @@ pub fn completion_candidates_for_test(program: &Program, words: &[String]) -> Ve
     complete_candidates(program, words)
 }
 
+pub fn completion_candidates_from_source(
+    name: &Path,
+    source: &str,
+    words: &[String],
+) -> Vec<String> {
+    let Ok(program) = parse::parse_source(name, source) else {
+        return Vec::new();
+    };
+    complete_candidates(&program, words)
+}
+
 #[doc(hidden)]
 pub fn completion_candidates_from_file(file: &Path, words: &[String]) -> Vec<String> {
     if file == Path::new(CLI_SELF) {
@@ -145,6 +161,8 @@ pub fn completion_candidates_from_file(file: &Path, words: &[String]) -> Vec<Str
 pub const CLI_SOURCE: &str = include_str!("../cli/scrippo.scrippo");
 /// Stand-in for a script path that completes against `CLI_SOURCE`.
 pub const CLI_SELF: &str = "@cli";
+/// Stand-in for a script path that delegates completion to `bloat --complete`.
+pub const BLOAT_SELF: &str = "@bloat";
 const CLI_NAMES: [&str; 2] = ["scrippo", "scriptopotamus"];
 
 /// Flags that switch `scrippo` out of "run a script" mode.
@@ -692,8 +710,16 @@ const COMP_FN_BASH: &str = r#"_scrippo_comp() {
     typed=("${COMP_WORDS[@]:1:$((COMP_CWORD - 1))}")
   fi
   path_words+=("${typed[@]}")
-  local -a candidates
-  if (( ${#path_words[@]} > 0 )); then
+  local -a candidates=()
+  if [[ $file == @bloat ]]; then
+    if command -v bloat >/dev/null 2>&1; then
+      if (( ${#path_words[@]} > 0 )); then
+        mapfile -t candidates < <(bloat --complete -- "${path_words[@]}")
+      else
+        mapfile -t candidates < <(bloat --complete --)
+      fi
+    fi
+  elif (( ${#path_words[@]} > 0 )); then
     mapfile -t candidates < <(scrippo --complete "$file" -- "${path_words[@]}")
   else
     mapfile -t candidates < <(scrippo --complete "$file" --)
@@ -715,8 +741,16 @@ const COMP_FN_ZSH: &str = r#"_scrippo_comp() {
   if (( CURRENT > 2 )); then
     path_words+=("${(@)words[2,CURRENT-1]}")
   fi
-  local -a candidates
-  if (( ${#path_words[@]} > 0 )); then
+  local -a candidates=()
+  if [[ $file == @bloat ]]; then
+    if (( $+commands[bloat] )); then
+      if (( ${#path_words[@]} > 0 )); then
+        candidates=(${(f)"$(bloat --complete -- "${path_words[@]}")"})
+      else
+        candidates=(${(f)"$(bloat --complete --)"})
+      fi
+    fi
+  elif (( ${#path_words[@]} > 0 )); then
     candidates=(${(f)"$(scrippo --complete "$file" -- "${path_words[@]}")"})
   else
     candidates=(${(f)"$(scrippo --complete "$file" --)"})
@@ -726,6 +760,8 @@ const COMP_FN_ZSH: &str = r#"_scrippo_comp() {
     compadd -a -- candidates && ret=0
   fi
   if [[ $file == @cli && $PREFIX != -* ]]; then
+    _files && ret=0
+  elif [[ $file == @bloat && $ret -ne 0 && $PREFIX != -* ]]; then
     _files && ret=0
   fi
   return $ret
