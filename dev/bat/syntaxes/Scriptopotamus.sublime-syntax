@@ -1,0 +1,527 @@
+%YAML 1.2
+---
+name: Scriptopotamus
+file_extensions:
+  - scrippo
+  - scriptopotamus
+first_line_match: '^#!\s*/.*\b(?:scrippo|scriptopotamus)\b'
+scope: source.scriptopotamus
+
+contexts:
+  main:
+    - include: shebang
+    - include: documentation-comment
+    - match: '(--as)\s+(\.)([A-Za-z_][A-Za-z0-9_-]*)'
+      captures:
+        1: keyword.control.import.scriptopotamus
+        2: punctuation.definition.command.scriptopotamus
+        3: entity.name.function.command.scriptopotamus
+    - match: '(--as)\s+([A-Za-z_][A-Za-z0-9_-]*)'
+      captures:
+        1: keyword.control.import.scriptopotamus
+        2: entity.name.function.scriptopotamus
+    - match: '(?<=\s)--as\b'
+      scope: keyword.control.import.scriptopotamus
+    - match: '(?<=\s)--no-exec\b'
+      scope: keyword.control.import.scriptopotamus
+    - include: comment
+    - include: define-interface
+    - include: define-type
+    - include: implementation
+    - include: command-definition
+    - include: info
+    - include: function-definition
+    - include: typed-variable
+    - include: assignment
+    - include: condition
+    - include: for-loop
+    - include: case
+    - include: else
+    - include: block-closer
+    - include: case-arm
+    - include: case-terminator
+    - include: macro
+    - include: command-call
+    - include: expression
+
+  shebang:
+    - match: '^#!.*$'
+      scope: comment.line.shebang.scriptopotamus
+
+  documentation-comment:
+    - match: '(?:^|(?<=[\s;]))(#\?).*$'
+      scope: comment.line.documentation.scriptopotamus
+      captures:
+        1: punctuation.definition.comment.scriptopotamus
+
+  comment:
+    - include: documentation-comment
+    - include: regular-comment
+
+  regular-comment:
+    - match: '(?:^|(?<=[\s;]))(#).*$'
+      scope: comment.line.number-sign.scriptopotamus
+      captures:
+        1: punctuation.definition.comment.scriptopotamus
+
+  command-definition:
+    - match: '^\s*(\.)([A-Za-z_][A-Za-z0-9_-]*)?(\()'
+      captures:
+        1: punctuation.definition.command.scriptopotamus
+        2: entity.name.function.command.scriptopotamus
+        3: punctuation.definition.parameters.begin.scriptopotamus
+      push:
+        - meta_scope: meta.function.command.scriptopotamus meta.function.parameters.scriptopotamus
+        - match: '\)'
+          scope: punctuation.definition.parameters.end.scriptopotamus
+          pop: true
+        - include: parameters
+
+  info:
+    - match: '^(@)(info)\s*(?=#|$)'
+      captures:
+        1: punctuation.definition.macro.scriptopotamus
+        2: entity.name.function.macro.scriptopotamus
+      push:
+        - meta_scope: meta.metadata.scriptopotamus
+        - match: '^(?=\S)(?!#)'
+          pop: true
+        - include: comment
+        - include: string-double
+        - include: string-single
+        - match: '--[A-Za-z][A-Za-z0-9_-]*'
+          scope: variable.parameter.option.scriptopotamus
+
+  define-interface:
+    - match: '^\s*(@)(define)\s+(interface)\s+([A-Za-z_][A-Za-z0-9_-]*)(\()'
+      captures:
+        1: entity.name.function.macro.scriptopotamus punctuation.definition.macro.scriptopotamus
+        2: entity.name.function.macro.scriptopotamus
+        3: storage.type.interface.scriptopotamus
+        4: entity.name.type.interface.scriptopotamus
+        5: punctuation.definition.parameters.begin.scriptopotamus
+      push:
+        - meta_scope: meta.interface.scriptopotamus meta.function.parameters.scriptopotamus
+        - match: '\)'
+          scope: punctuation.definition.parameters.end.scriptopotamus
+          pop: true
+        - include: parameters
+
+  define-type:
+    - match: '^\s*(@)(define)\s+(type)\s+([A-Za-z_][A-Za-z0-9_]*)'
+      captures:
+        1: entity.name.function.macro.scriptopotamus punctuation.definition.macro.scriptopotamus
+        2: entity.name.function.macro.scriptopotamus
+        3: storage.type.scriptopotamus
+        4: entity.name.type.scriptopotamus
+      push:
+        - meta_scope: meta.type.definition.scriptopotamus
+        - match: '$'
+          pop: true
+        - include: comment
+        - include: type-annotation
+        - match: '='
+          scope: keyword.operator.assignment.scriptopotamus
+        - include: expression
+
+  implementation:
+    - match: '^\s*(@)(inherit)[ \t]+([A-Za-z_][A-Za-z0-9_-]*)'
+      captures:
+        1: entity.name.function.macro.scriptopotamus punctuation.definition.macro.scriptopotamus
+        2: entity.name.function.macro.scriptopotamus
+        3: entity.name.type.interface.scriptopotamus
+
+  function-definition:
+    - match: '^\s*(?!(?:if|elif|else|for|while|case)(?![\w-]))([A-Za-z_][A-Za-z0-9_-]*)(\()'
+      captures:
+        1: entity.name.function.scriptopotamus
+        2: punctuation.definition.parameters.begin.scriptopotamus
+      push:
+        - meta_scope: meta.function.scriptopotamus meta.function.parameters.scriptopotamus
+        - match: '\)'
+          scope: punctuation.definition.parameters.end.scriptopotamus
+          pop: true
+        - include: parameters
+
+  parameters:
+    - include: macro
+    - match: '/'
+      scope: keyword.operator.alias.scriptopotamus
+    - include: comment
+    - include: type-annotation
+    - include: param-default
+    - match: '\.\.\.'
+      scope: keyword.operator.repeat.scriptopotamus
+    - match: '(?<![\w-])((?:--?[A-Za-z_][A-Za-z0-9_-]*)(?:\s*/\s*--?[A-Za-z_][A-Za-z0-9_-]*)+)'
+      scope: variable.parameter.option.scriptopotamus
+    - match: '\|'
+      scope: keyword.operator.exclusive.scriptopotamus
+    - match: '[\[\]]'
+      scope: punctuation.section.optional.scriptopotamus
+    - match: '(?<![\w*-])(\*)([A-Za-z_][A-Za-z0-9_-]*)'
+      captures:
+        1: keyword.operator.rest.scriptopotamus
+        2: variable.parameter.rest.scriptopotamus
+    - match: '(?<![\w-])--?[A-Za-z_][A-Za-z0-9_-]*'
+      scope: variable.parameter.option.scriptopotamus
+    - match: '(?<![\w-])[A-Za-z_][A-Za-z0-9_-]*'
+      scope: variable.parameter.scriptopotamus
+
+  param-default:
+    - match: '='
+      scope: keyword.operator.assignment.scriptopotamus
+      push:
+        - match: '(?=[\s\])|#]|$)'
+          pop: true
+        - include: string-double
+        - include: string-single
+        - include: number
+        - include: boolean
+        - include: variable
+        - match: '[^\s\])|#"\''$]+'
+          scope: string.unquoted.default.scriptopotamus
+
+  type-annotation:
+    - match: '<'
+      scope: punctuation.definition.type.begin.scriptopotamus
+      push:
+        - meta_scope: meta.type.annotation.scriptopotamus
+        - match: '>'
+          scope: punctuation.definition.type.end.scriptopotamus
+          pop: true
+        - include: type-default
+        - include: type-literals
+        - include: type-names
+
+  type-names:
+    - match: '\bconst\b'
+      scope: storage.modifier.const.scriptopotamus
+    - match: '\bref\b'
+      scope: storage.modifier.ref.scriptopotamus
+    - match: '\b(?:int|integer|float|str|string|bool|boolean|any)\b'
+      scope: support.type.primitive.scriptopotamus
+    - match: '\b(?:list|dict|array)\b'
+      scope: support.type.collection.scriptopotamus
+    - match: '[A-Za-z_][A-Za-z0-9_]*'
+      scope: entity.name.type.scriptopotamus
+
+  type-literals:
+    - match: '[({]'
+      scope: punctuation.section.literals.begin.scriptopotamus
+      push:
+        - meta_scope: meta.type.literals.scriptopotamus
+        - match: '[)}]'
+          scope: punctuation.section.literals.end.scriptopotamus
+          pop: true
+        - include: string-double
+        - include: string-single
+        - include: number
+        - include: boolean
+        - match: '[^\s)}"''>]+'
+          scope: constant.other.literal.scriptopotamus
+
+  type-default:
+    - match: '='
+      scope: keyword.operator.assignment.scriptopotamus
+      push:
+        - match: '(?=>)'
+          pop: true
+        - include: string-double
+        - include: string-single
+        - include: number
+        - include: boolean
+        - include: variable
+        - match: '[^\s>"''$]+'
+          scope: string.unquoted.default.scriptopotamus
+
+  typed-variable:
+    - match: '^\s*([A-Za-z_][A-Za-z0-9_]*)(?=<)'
+      captures:
+        1: variable.other.declaration.scriptopotamus
+      push:
+        - include: type-annotation
+        - match: '='
+          scope: keyword.operator.assignment.scriptopotamus
+          pop: true
+        - match: '(?=\s*(?:#|$))'
+          pop: true
+        - match: '(?=\S)'
+          pop: true
+
+  assignment:
+    - match: '^\s*([A-Za-z_][A-Za-z0-9_]*)(=)'
+      captures:
+        1: variable.other.assignment.scriptopotamus
+        2: keyword.operator.assignment.scriptopotamus
+
+  condition:
+    - match: '^\s*(?:(if|elif)|(while))(?=\s|$)'
+      captures:
+        1: keyword.control.conditional.scriptopotamus
+        2: keyword.control.loop.scriptopotamus
+      push:
+        - match: '$'
+          pop: true
+        - match: '(?<=\s)!?-(?:[a-zA-Z]|eq|ne|lt|le|gt|ge|nt|ot|ef)(?=\s|$)'
+          scope: keyword.operator.test.scriptopotamus
+        - match: '(?<=;\s)else(?![\w-])'
+          scope: keyword.control.conditional.scriptopotamus
+        - include: expression
+
+  for-loop:
+    - match: '^\s*(for)\s+([A-Za-z_][A-Za-z0-9_]*)\s+(in)(?=\s|$)'
+      captures:
+        1: keyword.control.loop.scriptopotamus
+        2: variable.other.loop.scriptopotamus
+        3: keyword.control.in.scriptopotamus
+
+  case:
+    - match: '^\s*(case)(?=\s|$)'
+      captures:
+        1: keyword.control.case.scriptopotamus
+      push:
+        - match: '\s+(in)(?=\s*(?:#|$))'
+          captures:
+            1: keyword.control.in.scriptopotamus
+          pop: true
+        - match: '$'
+          pop: true
+        - include: expression
+
+  case-arm:
+    - match: '^\s*(?=(?:"[^"]*"|''[^'']*''|[?*+@!]\([^()]*\)|[^()#"\'' \t])(?:"[^"]*"|''[^'']*''|[?*+@!]\([^()]*\)|[^()#"''=])*\))'
+      push:
+        - meta_scope: meta.case.entry.pattern.scriptopotamus
+        - match: '\)'
+          scope: keyword.operator.pattern.case.scriptopotamus
+          pop: true
+        - match: '\('
+          scope: punctuation.definition.group.scriptopotamus punctuation.definition.regex.group.scriptopotamus
+          push:
+            - match: '\)'
+              scope: punctuation.definition.group.scriptopotamus punctuation.definition.regex.group.scriptopotamus
+              pop: true
+            - include: case-pattern-inner
+        - include: case-pattern-inner
+
+  case-pattern-inner:
+    - include: string-double
+    - include: string-single
+    - include: variable
+    - match: '\\.'
+      scope: constant.character.escape.scriptopotamus
+    - match: '[*?+@!]'
+      scope: keyword.operator.quantifier.scriptopotamus
+    - match: '\|'
+      scope: keyword.operator.alternation.scriptopotamus punctuation.separator.regex.alternation.scriptopotamus
+    - match: '\[(?:\\.|[^\]])*\]'
+      scope: string.regexp.character-class.scriptopotamus
+    - match: '[^\s()\[*?+@!|"\''$\\]+'
+      scope: string.unquoted.pattern.scriptopotamus string.regexp.unquoted.scriptopotamus
+
+  case-terminator:
+    - match: ';;&|;;|;&'
+      scope: punctuation.terminator.statement.case.scriptopotamus
+
+  else:
+    - match: '^\s*(else)(?![\w-])'
+      captures:
+        1: keyword.control.conditional.scriptopotamus
+
+  block-closer:
+    - match: '^\s*(fi|done|then|do|esac)(?=[\s;]|$)'
+      captures:
+        1: invalid.illegal.block-closer.scriptopotamus
+
+  command-call:
+    - match: '^\s*(?!(?:if|elif|else|for|while|case|fi|done|then|do|esac|true|false|echo|printf|read|cd|source|shift|local|declare|export|readonly|unset|set|eval|exec|test|trap|wait|mapfile|let|return|exit|break|continue)(?![\w-]))([A-Za-z_][A-Za-z0-9_-]*)(?=\s|$|;)'
+      captures:
+        1: entity.name.function.call.scriptopotamus
+
+  expression:
+    - include: comment
+    - include: echo-arrow
+    - include: string-ansi
+    - include: string-double
+    - include: string-single
+    - include: arithmetic
+    - include: substitution
+    - include: backtick
+    - include: variable
+    - include: flow
+    - include: macro
+    - include: builtin
+    - include: boolean
+    - include: number
+    - include: option
+    - include: redirection
+    - include: operator
+    - include: parens
+
+  echo-arrow:
+    - match: '(?<![\w-])->'
+      scope: keyword.control.echo.scriptopotamus
+
+  string-double:
+    - match: '"'
+      scope: punctuation.definition.string.begin.scriptopotamus
+      push:
+        - meta_scope: string.quoted.double.scriptopotamus
+        - match: '"'
+          scope: punctuation.definition.string.end.scriptopotamus
+          pop: true
+        - match: '\\[\\$`"\n]'
+          scope: constant.character.escape.scriptopotamus
+        - include: arithmetic
+        - include: substitution
+        - include: backtick
+        - include: variable
+
+  string-single:
+    - match: "'"
+      scope: punctuation.definition.string.begin.scriptopotamus
+      push:
+        - meta_scope: string.quoted.single.scriptopotamus
+        - match: "'"
+          scope: punctuation.definition.string.end.scriptopotamus
+          pop: true
+
+  string-ansi:
+    - match: "\\$'"
+      scope: punctuation.definition.string.begin.scriptopotamus
+      push:
+        - meta_scope: string.quoted.single.ansi-c.scriptopotamus
+        - match: "'"
+          scope: punctuation.definition.string.end.scriptopotamus
+          pop: true
+        - match: '\\(?:[abeEfnrtv\\''"?]|[0-7]{1,3}|x[0-9A-Fa-f]{1,2}|u[0-9A-Fa-f]{1,4}|U[0-9A-Fa-f]{1,8}|c.)'
+          scope: constant.character.escape.scriptopotamus
+
+  arithmetic:
+    - match: '\$\(\('
+      scope: punctuation.section.arithmetic.begin.scriptopotamus
+      push:
+        - meta_scope: meta.embedded.arithmetic.scriptopotamus
+        - match: '\)\)'
+          scope: punctuation.section.arithmetic.end.scriptopotamus
+          pop: true
+        - include: expression
+
+  substitution:
+    - match: '\$\('
+      scope: punctuation.section.substitution.begin.scriptopotamus
+      push:
+        - meta_scope: meta.embedded.substitution.scriptopotamus
+        - match: '\)'
+          scope: punctuation.section.substitution.end.scriptopotamus
+          pop: true
+        - match: '(?<=\$\()\s*(?!(?:true|false|echo|printf|read|cd|source|shift|local|declare|export|unset|set|eval|exec|test)(?![\w-]))([A-Za-z_][A-Za-z0-9_-]*)(?=\s|\))'
+          captures:
+            1: entity.name.function.call.scriptopotamus
+        - include: expression
+
+  backtick:
+    - match: '`'
+      scope: punctuation.section.substitution.begin.scriptopotamus
+      push:
+        - meta_scope: meta.embedded.substitution.backtick.scriptopotamus
+        - match: '`'
+          scope: punctuation.section.substitution.end.scriptopotamus
+          pop: true
+        - include: expression
+
+  parens:
+    - match: '\('
+      scope: punctuation.section.parens.begin.scriptopotamus
+      push:
+        - match: '\)'
+          scope: punctuation.section.parens.end.scriptopotamus
+          pop: true
+        - match: '(?<=[\s(])([^\s=()"\''$]+)(=)'
+          captures:
+            1: entity.name.tag.key.scriptopotamus
+            2: keyword.operator.assignment.scriptopotamus
+        - include: expression
+
+  variable:
+    - match: '(\$)((?:--?)[A-Za-z_][A-Za-z0-9_-]*)'
+      scope: variable.parameter.option.reference.scriptopotamus
+      captures:
+        1: punctuation.definition.variable.scriptopotamus
+    - match: '\$\{'
+      scope: punctuation.definition.variable.scriptopotamus
+      push:
+        - meta_scope: variable.other.bracket.scriptopotamus
+        - match: '\}'
+          scope: punctuation.definition.variable.scriptopotamus
+          pop: true
+        - include: string-double
+        - include: string-single
+        - include: substitution
+        - include: variable
+        - match: '[#%/^,:@!*?+\-=]+'
+          scope: keyword.operator.expansion.scriptopotamus
+    - match: '(\$)([A-Za-z_][A-Za-z0-9_]*)(\[)'
+      captures:
+        1: variable.other.scriptopotamus punctuation.definition.variable.scriptopotamus
+        2: variable.other.scriptopotamus
+        3: punctuation.section.index.begin.scriptopotamus
+      push:
+        - match: '\]'
+          scope: punctuation.section.index.end.scriptopotamus
+          pop: true
+        - include: variable
+        - include: number
+        - match: '[^\s$\]]+'
+          scope: string.unquoted.key.scriptopotamus
+    - match: '(\$)([A-Za-z_][A-Za-z0-9_]*)'
+      scope: variable.other.scriptopotamus
+      captures:
+        1: punctuation.definition.variable.scriptopotamus
+    - match: '(\$)([0-9@#?*!$-])'
+      scope: variable.language.special.scriptopotamus
+      captures:
+        1: punctuation.definition.variable.scriptopotamus
+
+  flow:
+    - match: '(?<![\w$.-])(?:return|exit|break|continue)(?![\w-])'
+      scope: keyword.control.flow.scriptopotamus
+
+  macro:
+    - match: '(?<![\w$])(@)(hook)([ \t]+)(exec|exit|pre-install|post-install)(?![\w-])'
+      captures:
+        1: entity.name.function.macro.scriptopotamus punctuation.definition.macro.scriptopotamus
+        2: entity.name.function.macro.scriptopotamus
+        4: entity.name.function.hook.scriptopotamus
+    - match: '(?<![\w$])(@)([A-Za-z_][A-Za-z0-9_]*)'
+      captures:
+        1: entity.name.function.macro.scriptopotamus punctuation.definition.macro.scriptopotamus
+        2: entity.name.function.macro.scriptopotamus
+
+  builtin:
+    - match: '(?<![\w$./-])(?:echo|printf|read|cd|source|shift|local|declare|export|readonly|unset|set|eval|exec|test|trap|wait|mapfile|let)(?![\w-])'
+      scope: support.function.builtin.shell.scriptopotamus
+
+  boolean:
+    - match: '(?<![\w$.-])(?:true|false)(?![\w-])'
+      scope: constant.language.boolean.scriptopotamus
+
+  number:
+    - match: '(?<![\w$.-])-?(?:\d+\.?\d*|\.\d+)(?![\w.-])'
+      scope: constant.numeric.scriptopotamus
+
+  option:
+    - match: '(?<![^\s(])--?[A-Za-z][A-Za-z0-9_-]*'
+      scope: constant.other.option.scriptopotamus
+
+  redirection:
+    - match: '\d*(?:&>>?|>>|>&\d*-?|<<<|<<-?|<&|>|<)'
+      scope: keyword.operator.redirect.scriptopotamus
+
+  operator:
+    - match: '&&|\|\||[|;&!]'
+      scope: keyword.operator.logical.scriptopotamus
+    - match: '==|!=|=~|='
+      scope: keyword.operator.comparison.scriptopotamus
+    - match: '(?<=\s)[-+*/%^](?=\s)'
+      scope: keyword.operator.arithmetic.scriptopotamus

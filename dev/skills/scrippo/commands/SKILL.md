@@ -52,7 +52,7 @@ scrippo app.scrippo math add 2 3
 
 * with parameters: every invocation that is not another top-level command goes to `.()`, including no arguments
 * with `.()` empty: runs only when there are no arguments
-* a file with `.()` can still be imported: the importer's own `.()` wins, and `--as` turns the imported root into the scope's body
+* a file with `.()` can still be imported: unscoped `@import` binds its `.()` to a bash function named after the file (never taking over the importer's `.()`), and `--as` turns the imported root into the scope's body
 
 ## Parameters
 
@@ -63,7 +63,7 @@ Functions and commands share one grammar; text inside `( )` may span lines and c
 | `path` | required string arg |
 | `count<int>` | required typed arg |
 | `[path]` | optional arg |
-| `path=notes` / `path<str="notes">` | default |
+| `path=notes` / `path<str="notes">` / `path<str>="notes"` | default (quote values with spaces or punctuation) |
 | `--loud` | required bool option |
 | `[--loud]` | optional bool; absent = `false` |
 | `-v<str>` | required string option (`-v value`) |

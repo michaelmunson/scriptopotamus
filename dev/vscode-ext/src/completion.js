@@ -257,10 +257,21 @@ function localImportItems(importDir, typed, quote) {
 }
 
 function importCompletion(prefix, { importDir } = {}) {
-  const as = /@import\s+(?:"[^"]+"|'[^']+'|\S+)\s+(--?[\w-]*)?$/.exec(prefix);
-  if (as) return result(prefix, as[1] || '', [{ label: '--as', kind: 'flag', detail: 'Import into a command or function scope', insertText: '--as ${1:.command}', snippet: true }]);
   const scope = /@import\s+.+\s+--as\s+(\.?[\w-]*)$/.exec(prefix);
   if (scope) return result(prefix, scope[1], [{ label: '.command', kind: 'command', insertText: '.${1:command}', snippet: true }, { label: 'function', kind: 'function', insertText: '${1:function}', snippet: true }]);
+  const flagMatch = /@import\s+(?:"[^"]+"|'[^']+'|\S+)((?:\s+(?:--as\s+\.?[A-Za-z_][A-Za-z0-9_-]*|--no-exec))*)\s+(--?[\w-]*)?$/.exec(prefix);
+  if (flagMatch) {
+    const used = flagMatch[1] || '';
+    const typedFlag = flagMatch[2] || '';
+    const items = [];
+    if (!/\s--as\s/.test(used)) {
+      items.push({ label: '--as', kind: 'flag', detail: 'Import into a command or function scope', insertText: '--as ${1:.command}', snippet: true });
+    }
+    if (!/\s--no-exec(?:\s|$)/.test(used)) {
+      items.push({ label: '--no-exec', kind: 'flag', detail: 'Skip top-level executable statements', insertText: '--no-exec' });
+    }
+    return items.length ? result(prefix, typedFlag, items) : null;
+  }
   const m = /@import\s+(['"]?)([^\s'"]*)$/.exec(prefix);
   if (!m) return null;
   const quote = m[1];

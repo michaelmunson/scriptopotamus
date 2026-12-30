@@ -39,14 +39,16 @@ There is **one kind of `.scrippo` file**. Do not call some "scripts" and others 
 @import ./*                       # sorted glob, files only, each once
 @import tools.scrippo --as .tools # commands nested under `tools`
 @import tools.scrippo --as helper # wrapped in a function `helper`
+@import tools.scrippo --no-exec   # keep definitions/declarations; drop top-level execution
 ```
 
 * `@import` is compile-time only; imported functions/commands are pasted into the program, no runtime loader
 * path is one literal word; `$` and command substitution are rejected; zero glob matches is an error
 * a bare word (no `/` or `.`) is a name; a missing one is a compile error naming the directories searched
-* `.bash` / `.sh` imports are inserted raw
-* unscoped imports merge top-level commands (duplicates are a compile error) **and run the imported file's top-level statements**
-* an unscoped import's root `.()` is dropped when the importer has its own `.()`; otherwise it becomes the importer's
+* `.bash` / `.sh` imports are inserted raw (not supported with `--no-exec`)
+* unscoped imports merge top-level commands (duplicates are a compile error) **and run the imported file's top-level statements** unless `--no-exec` is passed
+* `--no-exec` keeps functions, commands, bound `.()`, `@define`, and top-level variable/const declarations while dropping top-level executable statements (`->`, bash calls, control flow, top-level `@hook`), transitively across nested `.scrippo` imports; can combine with `--as` in either order
+* an unscoped import's root `.()` is bound as a bash function named after the file stem (falling back to `@info --name`), never hijacking the importer's root command or adding a CLI subcommand; invalid/colliding names require `--as`
 * `--as .name` makes a command scope (imported `.()` becomes its body); `--as name` makes a function scope
 * may appear at top level or inside a function/command; each file is included once per scope; cycles are skipped
 * macros are built into the compiler; scrippo cannot define its own, so use a function to reuse code

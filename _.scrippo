@@ -51,6 +51,9 @@
 		if cursor --install-extension $path_to_ext 2> /dev/null
 			prt -s green "Cursor Extension Installed"
 		make install-nvim
+		if command -v bat >/dev/null 2>&1 || command -v batcat >/dev/null 2>&1
+			make install-bat
+			prt -s green "bat Syntax Installed"
 
 	if $sudo
 		make sudo-install

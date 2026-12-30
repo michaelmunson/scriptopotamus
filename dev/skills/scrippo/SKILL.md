@@ -75,8 +75,8 @@ bloat new mylib                   # .scrippo/lib/mylib.scrippo (needs bloat init
 * inside a body use the bare option name (`$select`, `$dry_run`); `--dry-run` becomes `dry_run`
 * `-> $a + $b` is math only with spaces around the operator; it needs `bc`
 * macros are built into the compiler (`@import @info @define @usage @inherit @hook`); users cannot define their own. Reuse code with a function, and reuse types or command shapes with `@define`
-* there is one kind of file: any can be run and imported. An importer's own `.()` wins over an unscoped import's
-* unscoped `@import` of a script pastes its top-level statements into the importer
+* there is one kind of file: any can be run and imported. An unscoped `@import` binds an imported `.()` to a bash function named after the file (never hijacking the importer's `.()`)
+* unscoped `@import` of a script runs its top-level statements unless `--no-exec` is passed (which keeps definitions and variable declarations while dropping executable statements)
 * `scrippo` runs and compiles; `bloat` creates and manages files
 
 ## Default workflow

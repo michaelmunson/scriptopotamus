@@ -220,3 +220,146 @@ fn removed_std_paths_name_their_replacement() {
         assert!(error.contains("scrippo/*"), "{path}: {error}");
     }
 }
+
+#[test]
+fn unscoped_import_binds_root_command_as_a_function() {
+    let f = Fixture::new();
+    fs::create_dir_all(f.project.join(".scrippo/lib")).unwrap();
+    fs::write(
+        f.project.join(".scrippo/lib/greeter.scrippo"),
+        "@info\n  --name greeter\n  --version 1.0.0\nhelper(who<str>) -> \"hi $who\"\n.([--loud] name<str>)\n  if $loud\n    -> \"HELLO $name\"\n  else\n    helper \"$name\"\n",
+    )
+    .unwrap();
+
+    // Importer with its own root command calls greeter directly and does not expose `greeter` as a subcommand.
+    let output = f
+        .command("@import greeter\n.([who<str=\"ada\">])\n  greeter --loud \"$who\"\n  greeter \"$who\"\n")
+        .output()
+        .unwrap();
+    assert_eq!(stdout(&output), "HELLO ada\nhi ada\n");
+
+    let help = f
+        .command("@import greeter\n.([who<str=\"ada\">])\n  greeter \"$who\"\n")
+        .arg("--help")
+        .output()
+        .unwrap();
+    let help_text = stdout(&help);
+    assert!(!help_text.contains("greeter"), "{help_text}");
+
+    // Importer with only subcommands still calls greeter and keeps its own command dispatch.
+    let sub = f
+        .command("@import greeter\n.say(who<str>)\n  greeter \"$who\"\n")
+        .args(["say", "grace"])
+        .output()
+        .unwrap();
+    assert_eq!(stdout(&sub), "hi grace\n");
+
+    // Plain script without commands calls greeter without running greeter's root a second time.
+    let plain = f
+        .command("@import greeter\nmsg=$(greeter \"lin\")\n-> \"got: $msg\"\n")
+        .output()
+        .unwrap();
+    assert_eq!(stdout(&plain), "got: hi lin\n");
+}
+
+#[test]
+fn unscoped_import_root_binding_errors_on_invalid_or_colliding_names() {
+    let f = Fixture::new();
+    fs::write(f.project.join("123.scrippo"), ".() -> bad\n").unwrap();
+    let invalid = f.command("@import ./123.scrippo\n").output().unwrap();
+    assert!(!invalid.status.success());
+    let invalid_err = String::from_utf8_lossy(&invalid.stderr);
+    assert!(invalid_err.contains("invalid function name"), "{invalid_err}");
+    assert!(invalid_err.contains("--as"), "{invalid_err}");
+
+    // Valid `@info --name` acts as fallback when the filename stem is not a valid function name.
+    fs::write(
+        f.project.join("456.scrippo"),
+        "@info\n  --name named_tool\n.() -> from-info\n",
+    )
+    .unwrap();
+    let fallback = f
+        .command("@import ./456.scrippo\nnamed_tool\n")
+        .output()
+        .unwrap();
+    assert_eq!(stdout(&fallback), "from-info\n");
+
+    // Collision with an existing function of the same name in the imported file.
+    fs::write(
+        f.project.join("clash.scrippo"),
+        "clash() -> fn\n.() -> root\n",
+    )
+    .unwrap();
+    let clash = f.command("@import ./clash.scrippo\n").output().unwrap();
+    assert!(!clash.status.success());
+    let clash_err = String::from_utf8_lossy(&clash.stderr);
+    assert!(clash_err.contains("already defined"), "{clash_err}");
+    assert!(clash_err.contains("--as"), "{clash_err}");
+}
+
+#[test]
+fn no_exec_keeps_definitions_and_declarations_but_skips_top_level_execution() {
+    let f = Fixture::new();
+    fs::write(
+        f.project.join("nested.scrippo"),
+        "-> \"nested-side-effect\"\nNESTED<const str>=\"ok\"\nnested_fn() -> \"$NESTED\"\n",
+    )
+    .unwrap();
+    fs::write(
+        f.project.join("lib.scrippo"),
+        "@import ./nested.scrippo\n\
+         @define type tag<{a b}>\n\
+         PREFIX<const str>=\"val\"\n\
+         -> \"echo-side-effect\"\n\
+         echo bash-side-effect\n\
+         if true\n  -> \"if-side-effect\"\n\
+         @hook exec\n  -> \"hook-side-effect\"\n\
+         helper(t<tag>) -> \"$PREFIX:$t:$(nested_fn)\"\n\
+         .([x<str=\"def\">])\n  -> \"root:$PREFIX:$x\"\n",
+    )
+    .unwrap();
+
+    // Unscoped --no-exec skips all top-level executable statements (including transitive ones),
+    // while keeping constants, @define types, helper functions, and the bound root function.
+    let out = f
+        .command("@import ./lib.scrippo --no-exec\n.()\n  helper a\n  lib hi\n")
+        .output()
+        .unwrap();
+    assert_eq!(stdout(&out), "val:a:ok\nroot:val:hi\n");
+
+    // Combined with --as in either order: top-level executable statements are dropped,
+    // while the root command body inside the scope still runs when invoked.
+    for import_line in [
+        "@import ./lib.scrippo --as scoped --no-exec",
+        "@import ./lib.scrippo --no-exec --as scoped",
+    ] {
+        let out = f
+            .command(&format!("{import_line}\nscoped yo\n"))
+            .output()
+            .unwrap();
+        assert_eq!(stdout(&out), "root:val:yo\n", "{import_line}");
+    }
+}
+
+#[test]
+fn no_exec_rejects_raw_bash_and_duplicate_flags() {
+    let f = Fixture::new();
+    fs::write(f.project.join("raw.bash"), "echo ran\n").unwrap();
+    let bash_err = f
+        .command("@import ./raw.bash --no-exec\n")
+        .output()
+        .unwrap();
+    assert!(!bash_err.status.success());
+    assert!(
+        String::from_utf8_lossy(&bash_err.stderr)
+            .contains("--no-exec is not supported for .bash/.sh files")
+    );
+
+    fs::write(f.project.join("a.scrippo"), "f() -> ok\n").unwrap();
+    let dup = f
+        .command("@import ./a.scrippo --no-exec --no-exec\n")
+        .output()
+        .unwrap();
+    assert!(!dup.status.success());
+    assert!(String::from_utf8_lossy(&dup.stderr).contains("duplicate option --no-exec"));
+}

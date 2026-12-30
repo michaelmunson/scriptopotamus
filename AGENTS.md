@@ -1,11 +1,12 @@
 # Agent instructions
 
-When a change affects scrippo syntax, semantics, the CLI, packages, scripts, install, shell integration, or editor behavior, always update all four of these in the same change. Do not leave any of them for a follow-up:
+When a change affects scrippo syntax, semantics, the CLI, packages, scripts, install, shell integration, or editor behavior, always update all five of these in the same change. Do not leave any of them for a follow-up:
 
 1. The documentation (`docs/pages`)
 2. The agent skills (`dev/skills/scrippo`)
 3. nvim support (`dev/nvim`)
 4. VS Code support (`dev/vscode-ext`)
+5. bat syntax support (`dev/bat`)
 
 Update each one even when the change looks small. If a part truly has nothing to change, check it first and say so in your summary.
 
@@ -41,6 +42,13 @@ Editor support for Neovim lives in `dev/nvim`. Update the part that matches the 
 
 A syntax or completion change needs a test that fails without the change and passes with it.
 
+### bat syntax support
+Terminal syntax highlighting for `bat` lives in `dev/bat`. Update the part that matches the change:
+
+- Syntax highlighting: `dev/bat/syntaxes/Scriptopotamus.sublime-syntax`
+- Tests: `dev/bat/test/run.sh` (`make test-bat`)
+- `dev/bat/README.md` when user-visible `bat` behavior changes
+
 ### VS Code extension
 Editor support lives in `dev/vscode-ext`. Update the part that matches the change:
 
@@ -49,4 +57,11 @@ Editor support lives in `dev/vscode-ext`. Update the part that matches the chang
 - Tests next to that behavior in `dev/vscode-ext/test/`
 
 A syntax or completion change needs a test that fails without the change and passes with it.
+
+### bat syntax support
+Terminal syntax highlighting for `bat` lives in `dev/bat`. Update the part that matches the change:
+
+- Syntax highlighting: `dev/bat/syntaxes/Scriptopotamus.sublime-syntax`
+- Tests: `dev/bat/test/run.sh` (`make test-bat`)
+- `dev/bat/README.md` when user-visible `bat` behavior changes
 

@@ -34,9 +34,63 @@ local function var_name(flag_or_name)
   return (flag_or_name:gsub('^%-+', ''):gsub('%-', '_'))
 end
 
+--- Remove `<type>` annotations and `=default` values (including quoted ones)
+--- so only parameter names, flags, and structure tokens remain.
+local function strip_param_types_and_defaults(inner)
+  local out = {}
+  local i = 1
+  local len = #inner
+  local in_type = false
+  local type_depth = 0
+  local in_default = false
+  local quote
+  local escaped = false
+  while i <= len do
+    local c = inner:sub(i, i)
+    if escaped then
+      escaped = false
+    elseif quote then
+      if c == '\\' and quote ~= "'" then
+        escaped = true
+      elseif c == quote then
+        quote = nil
+      end
+    elseif c == '\\' then
+      escaped = true
+    elseif c == '"' or c == "'" then
+      quote = c
+    elseif in_type then
+      if c == '{' or c == '(' then
+        type_depth = type_depth + 1
+      elseif c == '}' or c == ')' then
+        type_depth = type_depth - 1
+      elseif c == '>' and type_depth == 0 then
+        in_type = false
+        out[#out + 1] = ' '
+      end
+    elseif in_default then
+      if c:match('[%s%[%]]') or c == '|' or c == '/' then
+        in_default = false
+        out[#out + 1] = c
+      end
+    elseif c == '<' then
+      in_type = true
+      type_depth = 0
+      out[#out + 1] = ' '
+    elseif c == '=' then
+      in_default = true
+      out[#out + 1] = ' '
+    else
+      out[#out + 1] = c
+    end
+    i = i + 1
+  end
+  return table.concat(out)
+end
+
 --- Parse the text between a header's parentheses into parameter leaves.
 function M.parse_params(inner)
-  local text = inner:gsub('<[^<>]*>', ' '):gsub('%.%.%.', ' '):gsub('[%[%]|]', ' '):gsub('/', ' / ')
+  local text = strip_param_types_and_defaults(inner):gsub('%.%.%.', ' '):gsub('[%[%]|]', ' '):gsub('/', ' / ')
   local leaves = {}
   local alias = false
   local last_opt
@@ -117,11 +171,19 @@ local function collect_header(lines, start, rest)
   while true do
     local clean = M.strip_comment(text)
     local piece = {}
+    local escaped = false
     for pos = 1, #clean do
       local c = clean:sub(pos, pos)
-      if quote then
+      if escaped then
         piece[#piece + 1] = c
-        if c == quote then quote = nil end
+        escaped = false
+      elseif quote then
+        piece[#piece + 1] = c
+        if c == '\\' and quote ~= "'" then
+          escaped = true
+        elseif c == quote then
+          quote = nil
+        end
       elseif c == '"' or c == "'" then
         quote = c
         piece[#piece + 1] = c

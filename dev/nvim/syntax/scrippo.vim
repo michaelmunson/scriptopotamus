@@ -43,6 +43,7 @@ syn match scrippoLogical /&&\|||\|[|;&!]/
 syn match scrippoComparison /==\|!=\|=\~\|=/
 syn match scrippoArithOp /\s\zs[-+*/%^]\ze\s/
 syn match scrippoImportAs /\%(^\|\s\)\zs--as\>/ nextgroup=scrippoImportScope skipwhite
+syn match scrippoImportNoExec /\%(^\|\s\)\zs--no-exec\>/
 syn match scrippoImportScope /\.\=\h[[:alnum:]_-]*/ contained
 
 syn region scrippoSubstitution matchgroup=scrippoSubstDelim start=/\$(/ end=/)/ contains=@scrippoExpr,scrippoSubstCall
@@ -52,7 +53,7 @@ syn region scrippoBacktick matchgroup=scrippoSubstDelim start=/`/ end=/`/ contai
 syn region scrippoParens matchgroup=scrippoDelimiter start=/(/ end=/)/ contains=@scrippoExpr,scrippoKeyValue
 syn match scrippoKeyValue /\%(\s\|(\)\@<=[^[:space:]=()"'$]\+\ze=/ contained
 
-syn cluster scrippoExpr contains=scrippoComment,scrippoDocComment,scrippoEchoArrow,scrippoAnsiString,scrippoDoubleString,scrippoSingleString,scrippoArithmetic,scrippoSubstitution,scrippoBacktick,scrippoBracedVar,scrippoIndexedVar,scrippoOptionRef,scrippoVariable,scrippoSpecialVar,scrippoFlow,scrippoMacro,scrippoHook,scrippoBuiltin,scrippoBoolean,scrippoNumber,scrippoOption,scrippoRedirect,scrippoLogical,scrippoComparison,scrippoArithOp,scrippoParens,scrippoImportAs
+syn cluster scrippoExpr contains=scrippoComment,scrippoDocComment,scrippoEchoArrow,scrippoAnsiString,scrippoDoubleString,scrippoSingleString,scrippoArithmetic,scrippoSubstitution,scrippoBacktick,scrippoBracedVar,scrippoIndexedVar,scrippoOptionRef,scrippoVariable,scrippoSpecialVar,scrippoFlow,scrippoMacro,scrippoHook,scrippoBuiltin,scrippoBoolean,scrippoNumber,scrippoOption,scrippoRedirect,scrippoLogical,scrippoComparison,scrippoArithOp,scrippoParens,scrippoImportAs,scrippoImportNoExec
 
 " ---------------------------------------------------------------- types
 syn keyword scrippoTypeConst contained const
@@ -73,7 +74,9 @@ syn match scrippoParamExclusive /|/ contained
 syn match scrippoParamAlias /\// contained
 syn match scrippoParamOptional /[][]/ contained
 syn match scrippoParamMacro /@\h\w*/ contained
-syn region scrippoParams matchgroup=scrippoDelimiter start=/(/ end=/)/ contained contains=scrippoComment,scrippoDocComment,scrippoTypeAnn,scrippoParamMacro,scrippoParamRepeat,scrippoParamExclusive,scrippoParamAlias,scrippoParamOptional,scrippoParamRest,scrippoParamOption,scrippoParamName
+syn region scrippoParamDefault matchgroup=scrippoTypeDefaultOp start=/=/ end=/\ze[[:space:]\])|#]/ oneline contained contains=scrippoDoubleString,scrippoSingleString,scrippoNumber,scrippoBoolean,scrippoVariable,scrippoBracedVar,scrippoTypeLiteral
+syn region scrippoParamTypeAnn matchgroup=scrippoDelimiter start=/</ end=/>/ contained contains=scrippoTypeConst,scrippoTypePrimitive,scrippoTypeCollection,scrippoTypeName,scrippoTypeLiterals,scrippoTypeDefaultOp,scrippoDoubleString,scrippoSingleString,scrippoNumber,scrippoBoolean,scrippoVariable,scrippoBracedVar nextgroup=scrippoParamDefault
+syn region scrippoParams matchgroup=scrippoDelimiter start=/(/ end=/)/ contained contains=scrippoComment,scrippoDocComment,scrippoParamTypeAnn,scrippoParamDefault,scrippoParamMacro,scrippoParamRepeat,scrippoParamExclusive,scrippoParamAlias,scrippoParamOptional,scrippoParamRest,scrippoParamOption,scrippoParamName
 
 syn match scrippoCommandDef /^\s*\zs\.\%(\h[[:alnum:]_-]*\)\=\ze(/ nextgroup=scrippoParams
 syn match scrippoFunctionDef /^\s*\zs\%(\%(if\|elif\|else\|for\|while\|case\)\%(\w\|-\)\@!\)\@!\h[[:alnum:]_-]*\ze(/ nextgroup=scrippoParams
@@ -145,6 +148,7 @@ hi def link scrippoLogical Operator
 hi def link scrippoComparison Operator
 hi def link scrippoArithOp Operator
 hi def link scrippoImportAs Include
+hi def link scrippoImportNoExec Include
 hi def link scrippoImportScope Function
 hi def link scrippoSubstDelim Delimiter
 hi def link scrippoSubstCall Function

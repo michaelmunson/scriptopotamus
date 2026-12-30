@@ -63,7 +63,7 @@ do
   open({
     '#!/usr/bin/env scrippo',
     '@import scrippo/*',
-    '@import "./x.scrippo" --as .demo',
+    '@import "./x.scrippo" --as .demo --no-exec',
     '#? documented',
     '# plain comment',
     'PI<const float>=3.14',
@@ -90,6 +90,7 @@ do
   eq('macro call in import', group_at(2, '@import'), 'scrippoMacro')
   eq('import --as', group_at(3, '--as'), 'scrippoImportAs')
   eq('import scope', group_at(3, '.demo'), 'scrippoImportScope')
+  eq('import --no-exec', group_at(3, '--no-exec'), 'scrippoImportNoExec')
   eq('doc comment', group_at(4, '#?'), 'scrippoDocComment')
   eq('comment', group_at(5, '# plain'), 'scrippoComment')
   eq('typed var', group_at(6, 'PI'), 'scrippoTypedVar')
@@ -125,6 +126,11 @@ do
   eq('function def', group_at(21, 'build_it'), 'scrippoFunctionDef')
   eq('hook name is not a flow keyword', group_at(23, 'exit'), 'scrippoHook')
   eq('command call', group_at(22, 'prt'), 'scrippoCommandCall')
+
+  open({ '.c([--dir<str>="x y"] [arg="a b"])' })
+  eq('outside param default string', group_at(1, '"x y"'), 'scrippoDoubleString')
+  eq('outside param default word inside string', group_at(1, 'y'), 'scrippoDoubleString')
+  eq('untyped param default string', group_at(1, '"a b"'), 'scrippoDoubleString')
 end
 
 -- ---------------------------------------------------------------- analyzer
@@ -137,6 +143,12 @@ do
   eq('alias var', leaves[2].var, 'style')
   eq('rest', leaves[5].rest, true)
   eq('short flag var', leaves[6].var, 'v')
+
+  local spaced = analyzer.parse_params('[--dir<str>="x y z"] [-o / --out="a b c"] [arg<str>="p q r"]')
+  eq('spaced defaults do not create bogus params', #spaced, 3)
+  eq('spaced default opt', spaced[1].var, 'dir')
+  eq('spaced default alias', spaced[2].var, 'out')
+  eq('spaced default arg', spaced[3].var, 'arg')
 end
 
 do
@@ -322,10 +334,19 @@ do
   eq('import start', r.start, #'@import ')
 
   r = at(with_line('@import "scrippo/io" --'))
-  eq('import --as', labels(r), { '--as' })
+  eq('import flags', labels(r), { '--as', '--no-exec' })
+
+  r = at(with_line('@import "scrippo/io" --no-exec --'))
+  eq('import --as after --no-exec', labels(r), { '--as' })
+
+  r = at(with_line('@import "scrippo/io" --as .demo --'))
+  eq('import --no-exec after --as', labels(r), { '--no-exec' })
 
   r = at(with_line('@import scrippo/* --as '))
   check('import scope', r and has(labels(r), '.command'), vim.inspect(labels(r)))
+
+  r = at(with_line('@import scrippo/* --no-exec --as '))
+  check('import scope after --no-exec', r and has(labels(r), '.command'), vim.inspect(labels(r)))
 
   r = at({ '@import scrippo/*', '' })
   check('scrippo/* includes config', r and has(labels(r), 'config') and has(labels(r), 'prt'), vim.inspect(labels(r)))

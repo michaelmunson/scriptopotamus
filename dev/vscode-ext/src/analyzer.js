@@ -182,13 +182,59 @@ function paramNames(leaf) {
 
 function splitTypeDefault(text) {
   let depth = 0;
+  let quote = '';
+  let escaped = false;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
-    if (c === '{' || c === '(') depth++;
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (quote) {
+      if (c === '\\' && quote !== "'") escaped = true;
+      else if (c === quote) quote = '';
+      continue;
+    }
+    if (c === '\\') escaped = true;
+    else if (c === '"' || c === "'") quote = c;
+    else if (c === '{' || c === '(') depth++;
     else if (c === '}' || c === ')') depth--;
     else if (c === '=' && depth === 0) return [text.slice(0, i), text.slice(i + 1)];
   }
   return null;
+}
+
+function findTypeBounds(text) {
+  let start = -1;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '<') {
+      start = i;
+      break;
+    }
+    if (text[i] === '=') return null;
+  }
+  if (start < 0) return null;
+  let depth = 0;
+  let quote = '';
+  let escaped = false;
+  for (let i = start + 1; i < text.length; i++) {
+    const c = text[i];
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (quote) {
+      if (c === '\\' && quote !== "'") escaped = true;
+      else if (c === quote) quote = '';
+      continue;
+    }
+    if (c === '\\') escaped = true;
+    else if (c === '"' || c === "'") quote = c;
+    else if (c === '{' || c === '(') depth++;
+    else if (c === '}' || c === ')') depth--;
+    else if (c === '>' && depth === 0) return [start, i];
+  }
+  return [start, -1];
 }
 
 function parseType(raw) {
@@ -624,10 +670,33 @@ class Analyzer {
     let tailCol = 0;
     let closed = false;
     for (;;) {
-      const comment = RE.comment.exec(seg);
-      if (comment) seg = seg.slice(0, comment.index);
+      const comment = scanShell(seg).comments[0];
+      if (comment) seg = seg.slice(0, comment[0]);
+      let quote = '';
+      let escaped = false;
       for (let k = 0; k < seg.length; k++) {
         const ch = seg[k];
+        if (escaped) {
+          escaped = false;
+          chars.push({ ch, line: lineIdx, col: segCol + k });
+          continue;
+        }
+        if (quote) {
+          if (ch === '\\' && quote !== "'") escaped = true;
+          else if (ch === quote) quote = '';
+          chars.push({ ch, line: lineIdx, col: segCol + k });
+          continue;
+        }
+        if (ch === '\\') {
+          escaped = true;
+          chars.push({ ch, line: lineIdx, col: segCol + k });
+          continue;
+        }
+        if (ch === '"' || ch === "'") {
+          quote = ch;
+          chars.push({ ch, line: lineIdx, col: segCol + k });
+          continue;
+        }
         if (ch === '(') depth++;
         if (ch === ')') depth--;
         if (depth === 0) {
@@ -863,11 +932,11 @@ class Analyzer {
         let suffix = '';
         aliases.forEach((alias, idx) => {
           const typeAt = alias.text.indexOf('<');
-          if (typeAt >= 0) {
+          const eq = alias.text.indexOf('=');
+          if (typeAt >= 0 && (eq < 0 || typeAt < eq)) {
             names.push(alias.text.slice(0, typeAt));
             if (idx === aliases.length - 1) suffix = alias.text.slice(typeAt);
           } else {
-            const eq = alias.text.indexOf('=');
             const dots = alias.text.endsWith('...');
             const bare = alias.text.replace(/\.\.\.$/, '');
             if (eq >= 0) {
@@ -895,6 +964,9 @@ class Analyzer {
     const tokens = [];
     let word = null;
     let inType = null;
+    let braceDepth = 0;
+    let quote = null;
+    let escaped = false;
     const extend = (c) => {
       word.text += c.ch;
       word.end = c.col + 1;
@@ -906,14 +978,34 @@ class Analyzer {
       word = null;
     };
     for (const c of chars) {
-      if (inType) {
+      if (escaped) {
+        if (!word) word = begin(c);
         extend(c);
-        if (c.ch === '>') inType = null;
+        escaped = false;
+      } else if (quote) {
+        if (!word) word = begin(c);
+        extend(c);
+        if (c.ch === '\\' && quote.ch !== "'") escaped = true;
+        else if (c.ch === quote.ch) quote = null;
+      } else if (c.ch === '\\') {
+        if (!word) word = begin(c);
+        extend(c);
+        escaped = true;
+      } else if (c.ch === '"' || c.ch === "'") {
+        if (!word) word = begin(c);
+        extend(c);
+        quote = c;
+      } else if (inType) {
+        extend(c);
+        if (c.ch === '{' || c.ch === '(') braceDepth++;
+        else if (c.ch === '}' || c.ch === ')') braceDepth--;
+        else if (c.ch === '>' && braceDepth === 0) inType = null;
       } else if (c.ch === '<') {
         if (!word && tokens.length && !PARAM_PUNCTUATION.has(tokens[tokens.length - 1].text)) word = tokens.pop();
         if (!word) word = begin(c);
         extend(c);
         inType = c;
+        braceDepth = 0;
       } else if (PARAM_PUNCTUATION.has(c.ch)) {
         flush();
         word = begin(c);
@@ -926,6 +1018,7 @@ class Analyzer {
         extend(c);
       }
     }
+    if (quote) this.report('error', span(quote.line, quote.col, quote.col + 1), `Unclosed ${quote.ch} in parameter default`, 'param');
     if (inType) this.report('error', span(inType.line, inType.col, inType.col + 1), "Unclosed '<' in parameter type", 'param');
     flush();
     return tokens;
@@ -978,13 +1071,10 @@ class Analyzer {
     const repeat = text.endsWith('...');
     if (repeat) text = text.slice(0, -3);
     let typeText = '';
-    const typeAt = text.indexOf('<');
-    if (typeAt >= 0) {
-      const typeEnd = text.lastIndexOf('>');
-      if (typeEnd > typeAt) {
-        typeText = text.slice(typeAt + 1, typeEnd);
-        text = text.slice(0, typeAt) + text.slice(typeEnd + 1);
-      }
+    const bounds = findTypeBounds(text);
+    if (bounds && bounds[1] > bounds[0]) {
+      typeText = text.slice(bounds[0] + 1, bounds[1]);
+      text = text.slice(0, bounds[0]) + text.slice(bounds[1] + 1);
     }
     let defaultValue = null;
     const typedDefault = splitTypeDefault(typeText);
@@ -1023,7 +1113,7 @@ class Analyzer {
       flags: isOpt ? flags : [],
       optional: false,
       repeat,
-      datatype: parseType(typeText.trim() ? typeText : isRest ? 'any' : isOpt ? 'bool' : 'str'),
+      datatype: parseType(typeText.trim() ? typeText : isRest ? 'any' : isOpt ? (defaultValue === null ? 'bool' : 'any') : 'str'),
       default: defaultValue,
       token,
     };

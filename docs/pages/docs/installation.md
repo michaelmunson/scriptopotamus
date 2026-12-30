@@ -53,7 +53,7 @@ scrippo -V
 
 `--help` prints the wrapper usage and exits 0. `-V` / `--version` asks the core binary for its version.
 
-Editor tooling is optional and documented on [Editors](/editors): `make build-extension` for VS Code, `make install-nvim` for Neovim.
+Editor and terminal tooling is optional and documented on [Editors](/editors): `make build-extension` for VS Code, `make install-nvim` for Neovim, and `make install-bat` for `bat`.
 
 ## Install bloat
 

@@ -9,6 +9,7 @@
     { "match": "(--as)\\s+(\\.)([A-Za-z_][A-Za-z0-9_-]*)", "captures": { "1": { "name": "keyword.control.import.scriptopotamus" }, "2": { "name": "punctuation.definition.command.scriptopotamus" }, "3": { "name": "entity.name.function.command.scriptopotamus" } } },
     { "match": "(--as)\\s+([A-Za-z_][A-Za-z0-9_-]*)", "captures": { "1": { "name": "keyword.control.import.scriptopotamus" }, "2": { "name": "entity.name.function.scriptopotamus" } } },
     { "match": "(?<=\\s)--as\\b", "name": "keyword.control.import.scriptopotamus" },
+    { "match": "(?<=\\s)--no-exec\\b", "name": "keyword.control.import.scriptopotamus" },
     { "include": "#comment" },
     { "include": "#define-interface" },
     { "include": "#define-type" },
@@ -125,6 +126,7 @@
       "patterns": [
         { "include": "#comment" },
         { "include": "#type-annotation" },
+        { "include": "#param-default" },
         { "match": "=", "name": "keyword.operator.assignment.scriptopotamus" },
         { "include": "#expression" }
       ]
@@ -157,6 +159,7 @@
         { "match": "/", "name": "keyword.operator.alias.scriptopotamus" },
         { "include": "#comment" },
         { "include": "#type-annotation" },
+        { "include": "#param-default" },
         {
           "match": "\\.\\.\\.",
           "name": "keyword.operator.repeat.scriptopotamus"
@@ -187,6 +190,24 @@
         {
           "match": "(?<![\\w-])[A-Za-z_][A-Za-z0-9_-]*",
           "name": "variable.parameter.scriptopotamus"
+        }
+      ]
+    },
+    "param-default": {
+      "begin": "=",
+      "beginCaptures": {
+        "0": { "name": "keyword.operator.assignment.scriptopotamus" }
+      },
+      "end": "(?=[\\s\\])|#]|$)",
+      "patterns": [
+        { "include": "#string-double" },
+        { "include": "#string-single" },
+        { "include": "#number" },
+        { "include": "#boolean" },
+        { "include": "#variable" },
+        {
+          "match": "[^\\s\\])|#\"'$]+",
+          "name": "string.unquoted.default.scriptopotamus"
         }
       ]
     },

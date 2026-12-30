@@ -457,3 +457,11 @@ test('names that an import may define are not reported', () => {
     '  wall paint --c red',
   ]), []);
 });
+
+test('quoted parameter defaults with spaces and punctuation lint cleanly', () => {
+  assert.deepEqual(lint([
+    '.c([--dir<str>="x y"] [-o / --out="a (b) [c] > d # e"] [arg<str>=\'p q\'])',
+    '  -> "$dir $out $arg"',
+  ]), []);
+  assert.deepEqual(codes(['.c([--dir<str>="x y])', '  -> "$dir"']), ['1:unclosed-paren']);
+});

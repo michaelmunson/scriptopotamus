@@ -61,7 +61,7 @@ Rules for `.()`:
 - With parameters, every invocation that is not some other top-level command goes to `.()`, including an invocation with no arguments.
 - With an empty parameter list, `.()` runs only when there are no arguments. Any word is an unknown command unless it names another top-level command.
 
-A file with a root command can still be [imported](/imports#scopes): the root is left out when the importer has its own `.()`, and a scoped import turns it into the scope's body.
+A file with a root command can still be [imported](/imports#scopes): an unscoped import binds the imported `.()` to a bash function named after the file (never taking over the importer's root command), and a scoped import (`--as`) turns it into the scope's body.
 
 ## Help
 

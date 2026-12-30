@@ -3,12 +3,38 @@ use crate::ast::{Param, Type, TypeKind};
 use crate::error::{CompileError, Result};
 use std::path::Path;
 
-fn tokenize_params(input: &str) -> Vec<String> {
+fn tokenize_params(path: &Path, line: usize, input: &str) -> Result<Vec<String>> {
     let mut tokens = Vec::new();
     let mut word = String::new();
     let mut in_type = false;
     let mut brace_depth = 0i32;
+    let mut quote = None::<char>;
+    let mut escaped = false;
     for c in input.chars() {
+        if escaped {
+            word.push(c);
+            escaped = false;
+            continue;
+        }
+        if let Some(q) = quote {
+            word.push(c);
+            if c == '\\' && q != '\'' {
+                escaped = true;
+            } else if c == q {
+                quote = None;
+            }
+            continue;
+        }
+        if c == '\\' {
+            word.push(c);
+            escaped = true;
+            continue;
+        }
+        if c == '"' || c == '\'' {
+            word.push(c);
+            quote = Some(c);
+            continue;
+        }
         if in_type {
             word.push(c);
             if c == '{' || c == '(' {
@@ -53,10 +79,17 @@ fn tokenize_params(input: &str) -> Vec<String> {
             _ => word.push(c),
         }
     }
+    if let Some(q) = quote {
+        return Err(CompileError::at(
+            path,
+            line,
+            format!("unclosed {q} in parameters"),
+        ));
+    }
     if !word.is_empty() {
         tokens.push(word);
     }
-    tokens
+    Ok(tokens)
 }
 
 fn parse_one(
@@ -190,12 +223,9 @@ fn merge_flag_aliases(tokens: &[String]) -> Vec<String> {
             let mut names = Vec::new();
             let mut suffix = String::new();
             for a in &aliases {
-                if let Some(pos) = a.find('<') {
+                if let Some(pos) = a.find(['<', '=']) {
                     names.push(a[..pos].to_string());
                     suffix = a[pos..].to_string();
-                } else if let Some((n, d)) = a.split_once('=') {
-                    names.push(n.to_string());
-                    suffix = format!("={d}");
                 } else {
                     names.push(a.clone());
                 }
@@ -225,7 +255,7 @@ fn parse_leaf(path: &Path, line: usize, token: &str, optional_context: bool) -> 
 
     // Rest: *name
     if let Some(name) = token.strip_prefix('*') {
-        let (name, ty, _) = parse_name_type_default(path, line, name, false)?;
+        let (name, ty, _, _) = parse_name_type_default(path, line, name, false)?;
         return Ok(Param::Rest { name, ty });
     }
 
@@ -236,12 +266,12 @@ fn parse_leaf(path: &Path, line: usize, token: &str, optional_context: bool) -> 
     };
 
     let is_flag = token.starts_with('-');
-    let (name, ty, default) = parse_name_type_default(path, line, token, is_flag)?;
+    let (name, ty, default, has_type) = parse_name_type_default(path, line, token, is_flag)?;
 
     if is_flag {
         let flags = split_flag_aliases(&name);
         let var_name = flag_to_name(&flags[0]);
-        let ty = if !token.contains('<') && default.is_none() {
+        let ty = if !has_type && default.is_none() {
             Type::plain(TypeKind::Bool)
         } else {
             ty
@@ -259,7 +289,7 @@ fn parse_leaf(path: &Path, line: usize, token: &str, optional_context: bool) -> 
             repeat,
         })
     } else {
-        let ty = if !token.contains('<') {
+        let ty = if !has_type {
             Type::plain(TypeKind::Str)
         } else {
             ty
@@ -290,11 +320,15 @@ pub(crate) fn check_literal_default(
     let (Some(literals), Some(default)) = (&ty.literals, default) else {
         return Ok(());
     };
+    let default = default.trim();
+    let single_quoted = default.starts_with('\'') && default.ends_with('\'') && default.len() >= 2;
+    let inner = unquote(default);
+    let expands =
+        !single_quoted && (inner.starts_with('~') || inner.contains(['$', '`', '\\', '"', '\'']));
     if ty.is_ref
-        || default.is_empty()
-        || default.starts_with('~')
-        || default.contains(['$', '`', '\\', '"', '\''])
-        || literals.iter().any(|l| l.trim_matches('"') == default)
+        || inner.is_empty()
+        || expands
+        || literals.iter().any(|l| l.trim_matches('"') == inner)
     {
         return Ok(());
     }
@@ -302,10 +336,47 @@ pub(crate) fn check_literal_default(
         path,
         line,
         format!(
-            "default '{default}' for '{name}' is not in {}",
+            "default '{inner}' for '{name}' is not in {}",
             ty.description()
         ),
     ))
+}
+
+/// Locate the `<...>` type annotation in a parameter token, ignoring `<` inside
+/// a default value and `>` inside quoted defaults or nested braces.
+fn find_type_bounds(token: &str) -> Option<(usize, Option<usize>)> {
+    let start = token.char_indices().find_map(|(i, c)| match c {
+        '<' => Some(Some(i)),
+        '=' => Some(None),
+        _ => None,
+    })??;
+
+    let mut depth = 0i32;
+    let mut quote = None::<char>;
+    let mut escaped = false;
+    for (offset, c) in token[start + 1..].char_indices() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        if let Some(q) = quote {
+            if c == '\\' && q != '\'' {
+                escaped = true;
+            } else if c == q {
+                quote = None;
+            }
+            continue;
+        }
+        match c {
+            '\\' => escaped = true,
+            '"' | '\'' => quote = Some(c),
+            '{' | '(' => depth += 1,
+            '}' | ')' => depth -= 1,
+            '>' if depth == 0 => return Some((start, Some(start + 1 + offset))),
+            _ => {}
+        }
+    }
+    Some((start, None))
 }
 
 fn parse_name_type_default(
@@ -313,32 +384,33 @@ fn parse_name_type_default(
     line: usize,
     token: &str,
     _is_flag: bool,
-) -> Result<(String, Type, Option<String>)> {
+) -> Result<(String, Type, Option<String>, bool)> {
     let mut name = token.to_string();
     let mut ty = Type::plain(TypeKind::Any);
     let mut default = None;
+    let mut has_type = false;
 
-    if let Some(start) = name.find('<') {
-        let end = name
-            .rfind('>')
-            .ok_or_else(|| CompileError::at(path, line, format!("unclosed '<' in '{token}'")))?;
+    if let Some((start, end)) = find_type_bounds(&name) {
+        let end =
+            end.ok_or_else(|| CompileError::at(path, line, format!("unclosed '<' in '{token}'")))?;
         let type_str = name[start + 1..end].to_string();
         let after = name[end + 1..].to_string();
         name = name[..start].to_string();
+        has_type = true;
 
         if let Some((t, d)) = split_type_default(&type_str) {
             ty = parse_type(path, line, t)?;
-            default = Some(unquote(d));
+            default = Some(d.trim().to_string());
         } else {
             ty = parse_type(path, line, &type_str)?;
         }
         if let Some(d) = after.strip_prefix('=') {
-            default = Some(unquote(d));
+            default = Some(d.trim().to_string());
         }
     } else if let Some((n, d)) = name.split_once('=') {
-        let d = d.to_string();
+        let d = d.trim().to_string();
         name = n.to_string();
-        default = Some(unquote(&d));
+        default = Some(d);
     }
 
     // Handle --flag... repeat
@@ -349,14 +421,30 @@ fn parse_name_type_default(
     }
     let _ = repeat;
 
-    Ok((name, ty, default))
+    Ok((name, ty, default, has_type))
 }
 
 pub(super) fn split_type_default(s: &str) -> Option<(&str, &str)> {
-    // Find = outside braces
+    // Find = outside braces and quotes
     let mut depth = 0i32;
+    let mut quote = None::<char>;
+    let mut escaped = false;
     for (i, c) in s.char_indices() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        if let Some(q) = quote {
+            if c == '\\' && q != '\'' {
+                escaped = true;
+            } else if c == q {
+                quote = None;
+            }
+            continue;
+        }
         match c {
+            '\\' => escaped = true,
+            '"' | '\'' => quote = Some(c),
             '{' | '(' => depth += 1,
             '}' | ')' => depth -= 1,
             '=' if depth == 0 => return Some((&s[..i], &s[i + 1..])),
@@ -368,7 +456,10 @@ pub(super) fn split_type_default(s: &str) -> Option<(&str, &str)> {
 
 pub(crate) fn unquote(s: &str) -> String {
     let s = s.trim();
-    if (s.starts_with('"') && s.ends_with('"')) || (s.starts_with('\'') && s.ends_with('\'')) {
+    if s.len() >= 2
+        && ((s.starts_with('"') && s.ends_with('"'))
+            || (s.starts_with('\'') && s.ends_with('\'')))
+    {
         s[1..s.len() - 1].to_string()
     } else {
         s.to_string()
@@ -387,6 +478,6 @@ fn flag_to_name(flag: &str) -> String {
 }
 
 pub fn parse_params_v2(path: &Path, line: usize, input: &str) -> Result<Vec<Param>> {
-    let tokens = tokenize_params(input);
+    let tokens = tokenize_params(path, line, input)?;
     parse_param_list_with_exclusive(path, line, &tokens, false)
 }

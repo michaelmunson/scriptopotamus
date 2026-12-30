@@ -19,6 +19,7 @@ pub struct ImportContext {
     pub import_dir: PathBuf,
     pub source_path: PathBuf,
     pub(crate) bundle: Option<BundleImports>,
+    no_exec: bool,
 }
 
 pub(crate) struct BundleImports {
@@ -47,117 +48,187 @@ impl ImportContext {
             import_dir,
             source_path: source.to_path_buf(),
             bundle: None,
+            no_exec: false,
         }
     }
 }
 
+struct ImportSpec<'a> {
+    pattern: &'a str,
+    alias: Option<&'a str>,
+    no_exec: bool,
+}
+
+fn parse_import_args<'a>(
+    source_path: &Path,
+    line: usize,
+    args: &'a [String],
+) -> Result<ImportSpec<'a>> {
+    const USAGE: &str = "@import: expected <path> [--as .command|function] [--no-exec]";
+    let Some(pattern) = args.first() else {
+        return Err(CompileError::at(source_path, line, USAGE));
+    };
+    if !is_literal_path(pattern) {
+        return Err(CompileError::at(
+            source_path,
+            line,
+            format!("@import: <path> must be a literal, received {pattern}"),
+        ));
+    }
+    let mut alias = None;
+    let mut no_exec = false;
+    let mut i = 1;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--as" => {
+                if alias.is_some() {
+                    return Err(CompileError::at(
+                        source_path,
+                        line,
+                        "@import: duplicate option --as",
+                    ));
+                }
+                let Some(raw) = args.get(i + 1) else {
+                    return Err(CompileError::at(source_path, line, USAGE));
+                };
+                let name = raw.strip_prefix('.').unwrap_or(raw);
+                if !is_valid_scope_name(name) {
+                    return Err(CompileError::at(
+                        source_path,
+                        line,
+                        "@import: invalid scope name",
+                    ));
+                }
+                alias = Some(raw.as_str());
+                i += 2;
+            }
+            "--no-exec" => {
+                if no_exec {
+                    return Err(CompileError::at(
+                        source_path,
+                        line,
+                        "@import: duplicate option --no-exec",
+                    ));
+                }
+                no_exec = true;
+                i += 1;
+            }
+            _ => return Err(CompileError::at(source_path, line, USAGE)),
+        }
+    }
+    Ok(ImportSpec {
+        pattern: pattern.as_str(),
+        alias,
+        no_exec,
+    })
+}
+
+fn is_valid_scope_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    (first.is_ascii_alphabetic() || first == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
+fn is_kept_by_no_exec(stmt: &Stmt) -> bool {
+    matches!(
+        stmt,
+        Stmt::Function { .. }
+            | Stmt::Declaration { .. }
+            | Stmt::Assignment { .. }
+            | Stmt::Define { .. }
+    )
+}
+
 pub fn process_imports(program: &mut Program, ctx: &mut ImportContext) -> Result<()> {
-    super::info::FileInfo::from_program(&ctx.source_path, program)?;
-    let has_own_root = program.body.iter().any(is_root);
+    process_imports_with_info(program, ctx)?;
+    Ok(())
+}
+
+fn process_imports_with_info(
+    program: &mut Program,
+    ctx: &mut ImportContext,
+) -> Result<Option<super::info::FileInfo>> {
+    let file_info = super::info::FileInfo::from_program(&ctx.source_path, program)?;
     let mut new_body = Vec::new();
     for stmt in std::mem::take(&mut program.body) {
         match stmt {
             Stmt::MacroCall { name, .. } if name == "info" => {}
             Stmt::Hook { name, .. } if parse::is_install_hook(&name) => {}
             Stmt::MacroCall { name, args, line } if name == "import" => {
-                if args.len() != 1 && !(args.len() == 3 && args[1] == "--as") {
-                    return Err(CompileError::at(
-                        &ctx.source_path,
-                        line,
-                        "@import: expected <path> [--as .command|function]",
-                    ));
-                }
-                let pattern = &args[0];
-                if !is_literal_path(pattern) {
-                    return Err(CompileError::at(
-                        &ctx.source_path,
-                        line,
-                        format!("@import: <path> must be a literal, received {pattern}"),
-                    ));
-                }
-                if args.len() == 3 {
-                    let alias = &args[2];
+                let spec = parse_import_args(&ctx.source_path, line, &args)?;
+                let prev_no_exec = ctx.no_exec;
+                ctx.no_exec = prev_no_exec || spec.no_exec;
+                let import_result = if let Some(alias) = spec.alias {
                     let name = alias.strip_prefix('.').unwrap_or(alias);
-                    if !regex::Regex::new(r"^[A-Za-z_][A-Za-z0-9_-]*$")
-                        .unwrap()
-                        .is_match(name)
-                    {
-                        return Err(CompileError::at(
-                            &ctx.source_path,
-                            line,
-                            "@import: invalid scope name",
-                        ));
-                    }
                     let mut scoped = Vec::new();
                     // Each scope has its own import-once set; retain ancestors for cycle prevention.
                     let saved = ctx.imported.clone();
                     ctx.imported = ctx.active.clone();
                     let prelude_start = ctx.prelude_bash.len();
-                    let result = import_pattern(ctx, &mut scoped, pattern, line);
+                    let result = import_pattern(ctx, &mut scoped, spec.pattern, line, false);
                     ctx.imported = saved;
-                    result?;
-                    let mut prelude: Vec<_> = ctx
-                        .prelude_bash
-                        .drain(prelude_start..)
-                        .map(|raw| Stmt::Bash { raw, line })
-                        .collect();
-                    prelude.append(&mut scoped);
-                    scoped = prelude;
-                    let mut params = Vec::new();
-                    let mut docs = Vec::new();
-                    let mut body = Vec::new();
-                    let mut has_root = false;
-                    for stmt in scoped {
-                        if let Stmt::Function {
-                            name,
-                            is_command: true,
-                            params: root_params,
-                            docs: root_docs,
-                            body: root_body,
-                            ..
-                        } = &stmt
-                        {
-                            if name.is_empty() {
-                                if has_root {
-                                    return Err(CompileError::at(
-                                        &ctx.source_path,
-                                        line,
-                                        "root command '.()' already defined in imported scope",
-                                    ));
+                    result.and_then(|()| {
+                        let mut prelude: Vec<_> = ctx
+                            .prelude_bash
+                            .drain(prelude_start..)
+                            .map(|raw| Stmt::Bash { raw, line })
+                            .collect();
+                        prelude.append(&mut scoped);
+                        scoped = prelude;
+                        let mut params = Vec::new();
+                        let mut docs = Vec::new();
+                        let mut body = Vec::new();
+                        let mut has_root = false;
+                        for stmt in scoped {
+                            if let Stmt::Function {
+                                name,
+                                is_command: true,
+                                params: root_params,
+                                docs: root_docs,
+                                body: root_body,
+                                ..
+                            } = &stmt
+                            {
+                                if name.is_empty() {
+                                    if has_root {
+                                        return Err(CompileError::at(
+                                            &ctx.source_path,
+                                            line,
+                                            "root command '.()' already defined in imported scope",
+                                        ));
+                                    }
+                                    has_root = true;
+                                    params = root_params.clone();
+                                    docs = root_docs.clone();
+                                    body.extend(root_body.clone());
+                                    continue;
                                 }
-                                has_root = true;
-                                params = root_params.clone();
-                                docs = root_docs.clone();
-                                body.extend(root_body.clone());
-                                continue;
                             }
+                            body.push(stmt);
                         }
-                        body.push(stmt);
-                    }
-                    merge_stmt(
-                        ctx,
-                        &mut new_body,
-                        Stmt::Function {
-                            name: name.to_string(),
-                            is_command: alias.starts_with('.'),
-                            docs,
-                            params,
-                            body,
+                        merge_stmt(
+                            ctx,
+                            &mut new_body,
+                            Stmt::Function {
+                                name: name.to_string(),
+                                is_command: alias.starts_with('.'),
+                                docs,
+                                params,
+                                body,
+                                line,
+                                implements: None,
+                            },
                             line,
-                            implements: None,
-                        },
-                        line,
-                    )?;
+                        )
+                    })
                 } else {
-                    let start = new_body.len();
-                    import_pattern(ctx, &mut new_body, pattern, line)?;
-                    // Any file can be imported, including a runnable one. The importer's
-                    // own root command wins over the imported one.
-                    if has_own_root {
-                        let imported = new_body.split_off(start);
-                        new_body.extend(imported.into_iter().filter(|stmt| !is_root(stmt)));
-                    }
-                }
+                    import_pattern(ctx, &mut new_body, spec.pattern, line, true)
+                };
+                ctx.no_exec = prev_no_exec;
+                import_result?;
             }
             Stmt::Function {
                 name,
@@ -205,7 +276,7 @@ pub fn process_imports(program: &mut Program, ctx: &mut ImportContext) -> Result
         }
     }
     program.body = new_body;
-    Ok(())
+    Ok(file_info)
 }
 
 /// Whether `stmt` declares the root command, `.()`.
@@ -233,6 +304,7 @@ fn import_pattern(
     body: &mut Vec<Stmt>,
     pattern: &str,
     line: usize,
+    bind_root: bool,
 ) -> Result<()> {
     let pattern = unquote(pattern);
 
@@ -257,7 +329,9 @@ fn import_pattern(
                 continue;
             }
             for stmt in parse::parse_source(virtual_path, source)?.body {
-                merge_stmt(ctx, body, stmt, line)?;
+                if !ctx.no_exec || is_kept_by_no_exec(&stmt) {
+                    merge_stmt(ctx, body, stmt, line)?;
+                }
             }
         }
         return Ok(());
@@ -269,7 +343,7 @@ fn import_pattern(
             .as_ref()
             .map(|bundle| (bundle.root.as_path(), bundle.install_root.as_path()));
         if let Some(found) = paths::resolve_import_with_source(&pattern, &ctx.source_path, staged) {
-            import_file(ctx, body, &found, line)?;
+            import_file(ctx, body, &found, line, bind_root)?;
             return Ok(());
         }
         return Err(CompileError::at(
@@ -303,9 +377,9 @@ fn import_pattern(
     };
 
     if pattern.contains('*') || pattern.contains('?') || pattern.contains('[') {
-        import_glob(ctx, body, &path, line)?;
+        import_glob(ctx, body, &path, line, bind_root)?;
     } else {
-        import_file(ctx, body, &path, line)?;
+        import_file(ctx, body, &path, line, bind_root)?;
     }
     Ok(())
 }
@@ -335,6 +409,7 @@ fn import_glob(
     body: &mut Vec<Stmt>,
     pattern: &Path,
     line: usize,
+    bind_root: bool,
 ) -> Result<()> {
     let pattern_str = pattern.to_string_lossy().to_string();
     let mut matches: Vec<PathBuf> = Vec::new();
@@ -362,7 +437,7 @@ fn import_glob(
         ));
     }
     for file in matches {
-        import_file(ctx, body, &file, line)?;
+        import_file(ctx, body, &file, line, bind_root)?;
     }
     Ok(())
 }
@@ -396,6 +471,7 @@ fn import_file(
     body: &mut Vec<Stmt>,
     path: &Path,
     line: usize,
+    bind_root: bool,
 ) -> Result<()> {
     let canon = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     if !ctx.imported.insert(canon.clone()) {
@@ -417,6 +493,13 @@ fn import_file(
 
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
     if ext == "bash" || ext == "sh" {
+        if ctx.no_exec {
+            return Err(CompileError::at(
+                &ctx.source_path,
+                line,
+                "@import: --no-exec is not supported for .bash/.sh files",
+            ));
+        }
         let text = std::fs::read_to_string(path)
             .map_err(|e| CompileError::at(&ctx.source_path, line, format!("@import: {}", e)))?;
         ctx.prelude_bash.push(text);
@@ -431,14 +514,63 @@ fn import_file(
 
     ctx.active.insert(canon.clone());
     let mut prog = parse::parse_file(&canon)?;
-    process_imports(&mut prog, ctx)?;
+    let file_info = process_imports_with_info(&mut prog, ctx)?;
 
     ctx.active.remove(&canon);
     ctx.import_dir = saved_dir;
     ctx.source_path = saved_source;
 
+    if bind_root && prog.body.iter().any(is_root) {
+        let stem = path.file_stem().and_then(|s| s.to_str());
+        let info_name = file_info.as_ref().and_then(|info| info.name.as_deref());
+        let bound_name = stem
+            .filter(|name| is_valid_scope_name(name))
+            .or_else(|| info_name.filter(|name| is_valid_scope_name(name)))
+            .ok_or_else(|| {
+                let display_name = stem.unwrap_or_default();
+                CompileError::at(
+                    &ctx.source_path,
+                    line,
+                    format!(
+                        "@import: cannot bind root command '.()' from '{}': invalid function name '{display_name}'; use --as <name>",
+                        path.display()
+                    ),
+                )
+            })?
+            .to_string();
+
+        if prog
+            .body
+            .iter()
+            .any(|stmt| matches!(stmt, Stmt::Function { name, .. } if name == &bound_name))
+        {
+            return Err(CompileError::at(
+                &ctx.source_path,
+                line,
+                format!(
+                    "@import: cannot bind root command '.()' to '{bound_name}': '{bound_name}' is already defined in '{}'; use --as <name>",
+                    path.display()
+                ),
+            ));
+        }
+
+        for stmt in &mut prog.body {
+            if let Stmt::Function {
+                name, is_command, ..
+            } = stmt
+                && *is_command
+                && name.is_empty()
+            {
+                *name = bound_name.clone();
+                *is_command = false;
+            }
+        }
+    }
+
     for stmt in prog.body {
-        merge_stmt(ctx, body, stmt, line)?;
+        if !ctx.no_exec || is_kept_by_no_exec(&stmt) {
+            merge_stmt(ctx, body, stmt, line)?;
+        }
     }
     Ok(())
 }

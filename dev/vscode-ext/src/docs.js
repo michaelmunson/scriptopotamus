@@ -74,8 +74,8 @@ const BUILTINS = {
     flags: ['-a', '--args'],
   },
   import: {
-    signature: '@import path [--as .command|function]',
-    description: 'Inlines another scrippo or bash file, or a standard library (`scrippo/*`, `scrippo/io`, `scrippo/types`, `scrippo/path`, or `config`). Relative paths and globs resolve from the importing file. Each file is imported once per scope. Bloat bundles source files reached through @import when it installs an entry. A bare name finds `<name>.scrippo` in the project `.scrippo/lib` (see `bloat init`), then `~/.scrippo/lib` and `~/.scrippo/scripts`. Any file can be imported; an imported root command `.()` is left out when the importer has its own. Use `--as .command` or `--as function` to wrap the imported file.',
+    signature: '@import path [--as .command|function] [--no-exec]',
+    description: 'Inlines another scrippo or bash file, or a standard library (`scrippo/*`, `scrippo/io`, `scrippo/types`, `scrippo/path`, or `config`). Relative paths and globs resolve from the importing file. Each file is imported once per scope. Bloat bundles source files reached through @import when it installs an entry. A bare name finds `<name>.scrippo` in the project `.scrippo/lib` (see `bloat init`), then `~/.scrippo/lib` and `~/.scrippo/scripts`. An unscoped import binds an imported root command `.()` as a function named after the file. Use `--as .command` or `--as function` to wrap the imported file, and `--no-exec` to skip top-level executable statements.',
     macro: true,
     snippet: 'import ${1:scrippo/*}',
     flags: [],

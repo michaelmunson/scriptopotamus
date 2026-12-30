@@ -11,13 +11,18 @@ description: Compile-time @import of the standard library, files by name or path
 @import ./relative.scrippo
 @import ~/scripts/utils.scrippo
 @import ./* --as .tools
+@import ./tool.scrippo --no-exec
 ```
 
-The path is one literal word. Quotes are allowed. `$` and command substitution in the path are rejected. An optional scope is exactly `--as` and a name:
+The path is one literal word. Quotes are allowed. `$` and command substitution in the path are rejected. Optional flags may appear in any order:
+
+- `--as .name` or `--as name` wraps the import in a scope.
+- `--no-exec` skips top-level executable statements in the imported file (and its nested imports).
 
 ```scrippo
 @import projects/project-one.scrippo --as .project-one
 @import projects/project-one.scrippo --as project-one-helper
+@import ./tool.scrippo --no-exec
 ```
 
 A scope name starts with a letter or `_` and may contain digits, `_`, and `-`. A leading `.` makes the scope a command. Without the dot, the scope is a bash function.
@@ -75,10 +80,10 @@ scrippo app.scrippo project-one version --short
 
 A root command `.()` in the imported file becomes the body and parameters of the scope itself. Two root commands in one scope are an error.
 
-Without `--as`, imported top-level commands join the importer's command list. A repeated command name is a compile error. An imported root command `.()` is left out when the importer defines its own; otherwise it becomes the importer's. The same file may be imported once into each scope; each scope has its own inclusion set.
+Without `--as`, imported top-level commands join the importer's command list. A repeated command name is a compile error. An imported root command `.()` is bound as a bash function named after the file stem (or `@info --name` if the stem is not a valid function name), so `@import llm` makes `llm` callable as a function without hijacking the importer's own root command or adding a CLI subcommand. If the name is invalid or already defined in the imported file, use `--as <name>`. The same file may be imported once into each scope; each scope has its own inclusion set.
 
 ## When imports run
 
 `@import` may appear at the top level or inside a function or command. Nested imports are processed while that body is compiled. `@info` in an imported file is metadata for that file and emits no code.
 
-Prefer scoped imports once a file grows a command tree. An unscoped import of a file that has top-level statements will run those statements as part of the importer, because they are pasted into the program.
+By default, an unscoped import pastes the imported file's top-level statements into the importer so they run on startup. Add `--no-exec` to keep functions, commands, bound `.()`, `@define` definitions, and top-level variable/constant declarations while dropping top-level executable statements (`->`, raw bash calls, control flow, and top-level `@hook`). `--no-exec` applies transitively to nested `.scrippo` imports and is not supported for raw `.bash` / `.sh` files. It can also be combined with `--as` (leaving the imported root command's body intact while dropping top-level executable statements outside it).

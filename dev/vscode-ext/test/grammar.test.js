@@ -40,6 +40,14 @@ test('a default inside a literal type', async () => {
   assert.match(await scopeOf(src, 'slow', 1), /string\.quoted\.double/);
 });
 
+test('a quoted default outside a parameter type', async () => {
+  const src = '.c([--dir<str>="x y"] [arg=\'a b\'])\n  -> "$dir $arg"';
+  assert.match(await scopeOf(src, '='), /keyword\.operator\.assignment/);
+  assert.match(await scopeOf(src, 'x y'), /string\.quoted\.double/);
+  assert.doesNotMatch(await scopeOf(src, 'x y'), /variable\.parameter/);
+  assert.match(await scopeOf(src, 'a b'), /string\.quoted\.single/);
+});
+
 test('flag aliases are one option', async () => {
   const src = 'f(\n  [-s / --style<str>]\n  [-a / --all]\n)\n  echo';
   assert.match(await scopeOf(src, '-s / --style'), /variable\.parameter\.option/);
@@ -133,6 +141,7 @@ test('shebang and comments', async () => {
 
 test('scoped import flags and parameter macros are highlighted', async () => {
   assert.match(await scopeOf('@import tools.scrippo --as .tools', '--as'), /keyword\.control\.import/);
+  assert.match(await scopeOf('@import tools.scrippo --no-exec', '--no-exec'), /keyword\.control\.import/);
   assert.match(await scopeOf('.child(@inherit)', '@'), /macro/);
   assert.match(await scopeOf('#? command documentation', '#?'), /punctuation\.definition\.comment/);
 });

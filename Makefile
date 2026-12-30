@@ -1,4 +1,4 @@
-.PHONY: build build-release test run install sudo-install version build-extension install-nvim test-nvim install-skills
+.PHONY: build build-release test run install sudo-install version build-extension install-nvim test-nvim install-bat test-bat install-skills
 
 # `scrippo` is a scrippo script (cli/scrippo.scrippo) compiled to bash, wrapping the
 # `scrippo-core` Rust binary that sits next to it.
@@ -25,6 +25,9 @@ test:
 test-nvim:
 	nvim --headless -u NONE -l dev/nvim/test/run.lua
 
+test-bat:
+	bash dev/bat/test/run.sh
+
 run: build
 	target/debug/scrippo
 
@@ -47,6 +50,20 @@ NVIM_PACK_DIR ?= $(or $(XDG_DATA_HOME),$(HOME)/.local/share)/nvim/site/pack/scri
 install-nvim:
 	mkdir -p $(NVIM_PACK_DIR)
 	ln -sfn $(CURDIR)/dev/nvim $(NVIM_PACK_DIR)/scrippo.nvim
+
+install-bat:
+	@bat_bin="$(BAT_BIN)"; \
+	if [ -z "$$bat_bin" ]; then \
+		if command -v bat >/dev/null 2>&1; then bat_bin=bat; \
+		elif command -v batcat >/dev/null 2>&1; then bat_bin=batcat; \
+		else echo "bat is required for install-bat" >&2; exit 1; fi; \
+	fi; \
+	syntax_dir="$(BAT_SYNTAX_DIR)"; \
+	if [ -z "$$syntax_dir" ]; then syntax_dir="$$($$bat_bin --config-dir)/syntaxes"; fi; \
+	mkdir -p "$$syntax_dir"; \
+	ln -sfn "$(CURDIR)/dev/bat/syntaxes/Scriptopotamus.sublime-syntax" "$$syntax_dir/Scriptopotamus.sublime-syntax"; \
+	"$$bat_bin" cache --build; \
+	echo "$$syntax_dir/Scriptopotamus.sublime-syntax -> $(CURDIR)/dev/bat/syntaxes/Scriptopotamus.sublime-syntax"
 
 SKILL_DIRS ?= $(HOME)/.claude/skills $(HOME)/.codex/skills $(HOME)/.cursor/skills $(HOME)/.agents/skills
 

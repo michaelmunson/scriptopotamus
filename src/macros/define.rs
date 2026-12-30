@@ -2,7 +2,7 @@
 
 use crate::ast::*;
 use crate::error::{CompileError, Result};
-use crate::parse::{check_literal_default, parse_value, unquote};
+use crate::parse::{check_literal_default, parse_value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -49,7 +49,6 @@ impl Definitions {
                 line: defined.line,
             });
             let (ty, default) = self.resolve(&ty, &mut Vec::new())?;
-            let default = default.map(|d| unquote(&d));
             check_literal_default(&defined.path, defined.line, name, &ty, default.as_deref())?;
         }
         Ok(())
@@ -199,7 +198,7 @@ impl Definitions {
         // Repeatable parameters have no defaults.
         if !repeat {
             if default.is_none() && !resolved.is_ref {
-                *default = inherited.map(|d| unquote(&d));
+                *default = inherited;
             }
             // The parser could not check this without knowing the type.
             if !(is_option && resolved.kind == TypeKind::Bool) {

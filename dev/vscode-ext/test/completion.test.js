@@ -180,9 +180,13 @@ test('nothing completes in comments or single quotes', () => {
 });
 
 test('scoped imports and usage macros complete', () => {
-  assert.deepEqual(labels([], '@import tools.scrippo '), ['--as']);
-  assert.deepEqual(labels([], '@import "my tools.scrippo" --a'), ['--as']);
+  assert.deepEqual(labels([], '@import tools.scrippo '), ['--as', '--no-exec']);
+  assert.deepEqual(labels([], '@import "my tools.scrippo" --a'), ['--as', '--no-exec']);
+  assert.deepEqual(labels([], '@import "my tools.scrippo" --no'), ['--as', '--no-exec']);
+  assert.deepEqual(labels([], '@import tools.scrippo --no-exec '), ['--as']);
+  assert.deepEqual(labels([], '@import tools.scrippo --as .tools '), ['--no-exec']);
   assert.deepEqual(labels([], '@import tools.scrippo --as '), ['.command', 'function']);
+  assert.deepEqual(labels([], '@import tools.scrippo --no-exec --as '), ['.command', 'function']);
   assert.ok(labels([], '@').includes('usage'));
   assert.ok(labels([], '.child(@').includes('inherit'));
 });

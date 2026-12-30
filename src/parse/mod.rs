@@ -4,7 +4,7 @@ mod types;
 
 use crate::ast::*;
 use crate::error::{CompileError, Result};
-pub(crate) use params::{check_literal_default, unquote};
+pub(crate) use params::check_literal_default;
 use params::{parse_params_v2, split_type_default};
 use source::Source;
 use std::path::Path;
@@ -926,7 +926,7 @@ fn parse_function(src: &mut Source) -> Result<Stmt> {
                     .trim_start_matches('[')
                     .trim_start()
                     .trim_start_matches('*')
-                    .split(|c: char| c.is_whitespace() || "<>] /|".contains(c))
+                    .split(|c: char| c.is_whitespace() || "<>]= /|".contains(c))
                     .next()
                     .unwrap_or("")
                     .to_string()
@@ -938,7 +938,40 @@ fn parse_function(src: &mut Source) -> Result<Stmt> {
         if let Some(idx) = find_comment(&comment_stripped) {
             comment_stripped = comment_stripped[..idx].trim_end().to_string();
         }
+        let mut quote = None::<char>;
+        let mut escaped = false;
         for c in comment_stripped.chars() {
+            if escaped {
+                escaped = false;
+                if started && depth > 0 {
+                    params_raw.push(c);
+                } else if started && depth == 0 {
+                    tail.push(c);
+                }
+                continue;
+            }
+            if let Some(q) = quote {
+                if c == '\\' && q != '\'' {
+                    escaped = true;
+                } else if c == q {
+                    quote = None;
+                }
+                if started && depth > 0 {
+                    params_raw.push(c);
+                } else if started && depth == 0 {
+                    tail.push(c);
+                }
+                continue;
+            }
+            if c == '"' || c == '\'' {
+                quote = Some(c);
+                if started && depth > 0 {
+                    params_raw.push(c);
+                } else if started && depth == 0 {
+                    tail.push(c);
+                }
+                continue;
+            }
             if c == '(' {
                 depth += 1;
                 started = true;
@@ -1010,11 +1043,18 @@ fn parse_function(src: &mut Source) -> Result<Stmt> {
 
 fn find_comment(s: &str) -> Option<usize> {
     let mut quote = None::<char>;
+    let mut escaped = false;
     for (i, c) in s.char_indices() {
-        if let Some(q) = quote {
-            if c == q {
+        if escaped {
+            escaped = false;
+        } else if let Some(q) = quote {
+            if c == '\\' && q != '\'' {
+                escaped = true;
+            } else if c == q {
                 quote = None;
             }
+        } else if c == '\\' {
+            escaped = true;
         } else if c == '"' || c == '\'' {
             quote = Some(c);
         } else if c == '#' {

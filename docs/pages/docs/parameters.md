@@ -24,7 +24,7 @@ A word that starts with `-` is an option. Any other word is a positional argumen
 | `count<int>` | Required int argument. |
 | `[path]` | Optional string argument. |
 | `path=notes` | Argument defaulting to `notes`. |
-| `path<str="notes">` | Typed argument with a default. |
+| `path<str="notes">` | Typed argument with a default (may also be written `path<str>="notes"`). |
 | `--loud` | Required bool option. |
 | `[--loud]` | Optional bool option. Absent means `false`. |
 | `-v<str>` | Required string option. The caller writes `-v value`. |

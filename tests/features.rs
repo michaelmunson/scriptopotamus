@@ -865,6 +865,49 @@ fn literal_defaults_with_spaces_stay_one_value() {
 }
 
 #[test]
+fn parameter_defaults_with_spaces_and_quotes_compile_and_run() {
+    let src = r#"
+BASE="root"
+@define type spaced<str>="from type"
+.c(
+  [--dir<str>="x y"]
+  [--inside<str="a b">]
+  [--single<str>='p q']
+  [--untyped="u v"]
+  [-d / --alias<str>="m n"]
+  [--expanded<str>="$BASE dir"]
+  [--literal<str>='$BASE dir']
+  [--punct<str>="a (b) [c] | d / e > f < g # h"]
+  [--custom<spaced>]
+  [arg<str>="arg val"]
+)
+  -> "$dir|$inside|$single|$untyped|$alias|$expanded|$literal|$punct|$custom|$arg"
+"#;
+    let out = run(src, &["c"]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(
+        stdout(&out),
+        "x y|a b|p q|u v|m n|root dir|$BASE dir|a (b) [c] | d / e > f < g # h|from type|arg val\n"
+    );
+
+    let overridden = run(src, &["c", "--dir", "new dir", "custom arg"]);
+    assert!(overridden.status.success(), "{}", stderr(&overridden));
+    assert_eq!(
+        stdout(&overridden),
+        "new dir|a b|p q|u v|m n|root dir|$BASE dir|a (b) [c] | d / e > f < g # h|from type|custom arg\n"
+    );
+
+    // Unquoted space inside <...> stays one value too.
+    let unquoted = ".c([--dir<str=x y>])\n  -> \"$dir\"\n";
+    let out = run(unquoted, &["c"]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(stdout(&out), "x y\n");
+
+    // Unclosed quotes in parameter defaults fail at compile time.
+    assert!(compile_source(Path::new("bad"), ".c([--dir<str>=\"x y])\n  -> \"$dir\"\n").is_err());
+}
+
+#[test]
 fn defined_types_work_for_parameters_and_variables() {
     let src = "@define type opts<{go stop}>\n.mycmd(choice<opts>)\n  -> $choice\n";
     assert_eq!(stdout(&run(src, &["mycmd", "go"])), "go\n");

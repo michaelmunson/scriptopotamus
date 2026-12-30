@@ -429,7 +429,7 @@ local function import_completion(prefix, import_dir)
   end
   local token, rest = split_import_args(args)
   if token then
-    local scope = rest:match('^%s+%-%-as%s+(%.?)$')
+    local scope = rest:match('%s+%-%-as%s+(%.?)$')
     if scope then
       return {
         start = #prefix - #scope,
@@ -439,22 +439,34 @@ local function import_completion(prefix, import_dir)
         },
       }
     end
-    if rest:match('^%s+%-%-as%s+') then
-      return nil
-    end
-    local flag = rest:match('^%s+(%-*[%w-]*)$')
+    local before, flag = rest:match('^(.*%s+)(%-*[%w-]*)$')
     if flag then
+      local has_as = before:find('%s+%-%-as%s+%S') ~= nil
+      local has_no_exec = before:find('%s+%-%-no%-exec%s+') ~= nil
+      local items = {}
+      if not has_as then
+        items[#items + 1] = {
+          label = '--as',
+          kind = 'flag',
+          detail = 'Import into a command or function scope',
+          insert = '--as ',
+          snippet = '--as ${1:.command}',
+        }
+      end
+      if not has_no_exec then
+        items[#items + 1] = {
+          label = '--no-exec',
+          kind = 'flag',
+          detail = 'Skip top-level executable statements',
+          insert = '--no-exec',
+        }
+      end
+      if #items == 0 then
+        return nil
+      end
       return {
         start = #prefix - #flag,
-        items = {
-          {
-            label = '--as',
-            kind = 'flag',
-            detail = 'Import into a command or function scope',
-            insert = '--as ',
-            snippet = '--as ${1:.command}',
-          },
-        },
+        items = items,
       }
     end
     return nil

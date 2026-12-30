@@ -1,9 +1,9 @@
 ---
 title: Editors
-description: Syntax highlighting, indentation, and completion in VS Code and Neovim.
+description: Syntax highlighting, indentation, and completion in VS Code, Neovim, and bat.
 ---
 
-Editor support lives in the repository under `dev/`. Both editors treat `.scrippo` and `.scriptopotamus` as scrippo, and they also detect a shebang that contains `scrippo`.
+Editor and terminal syntax support lives in the repository under `dev/`. Every integration treats `.scrippo` and `.scriptopotamus` as scrippo, and also detects a shebang that contains `scrippo` or `scriptopotamus`.
 
 ## VS Code
 
@@ -45,7 +45,7 @@ That symlinks the plugin into `~/.local/share/nvim/site/pack/scriptopotamus/star
 { dir = '/path/to/scriptopotamus/dev/nvim', ft = 'scrippo' }
 ```
 
-Highlighting covers comments, `#?`, strings, `$var` / `${var}` / `$--opt`, command substitutions, typed declarations, command and function headers, `@import ... --as`, control flow, and `->`. Groups link to the standard highlight names, so they follow the colorscheme.
+Highlighting covers comments, `#?`, strings, `$var` / `${var}` / `$--opt`, command substitutions, typed declarations, command and function headers, `@import ... --as` / `--no-exec`, control flow, and `->`. Groups link to the standard highlight names, so they follow the colorscheme.
 
 Completion depends on where the cursor is:
 
@@ -57,7 +57,7 @@ Completion depends on where the cursor is:
 | `$--` | Options of the enclosing command or function |
 | `name<` | `const`, `int`, `float`, `str`, `bool`, `list`, `dict`, `any` |
 | `@import ` | `scrippo/*` and the other built-in modules, project and global files by name, local `.scrippo` files |
-| `@import x --` | `--as` and scope names |
+| `@import x --` | `--as`, `--no-exec`, and scope names |
 | After a command name | Nested commands |
 | After a command and `--` | That command's options, including `prt` and `input` when imported |
 
@@ -83,3 +83,23 @@ make test-nvim
 ```
 
 runs `nvim --headless -u NONE -l dev/nvim/test/run.lua`.
+
+## bat
+
+Syntax highlighting for [`bat`](https://github.com/sharkdp/bat) lives in `dev/bat`.
+
+```bash
+make install-bat
+```
+
+That symlinks `dev/bat/syntaxes/Scriptopotamus.sublime-syntax` into `$(bat --config-dir)/syntaxes/` (typically `~/.config/bat/syntaxes/`) and runs `bat cache --build`. Set `BAT_SYNTAX_DIR` to override the target directory.
+
+Highlighting covers shebangs, `#` and `#?` comments, strings, `$var` / `${var}` / `$arr[key]` / `$--opt` references, substitutions, typed declarations, command and function headers, `@import ... --as` / `--no-exec`, `@info`, `@define`, `@inherit`, `@hook`, control flow, and `->`.
+
+Files with `.scrippo` or `.scriptopotamus` extensions, or a `scrippo` / `scriptopotamus` shebang, are detected automatically. Use `bat -l scrippo` to highlight stdin.
+
+```bash
+make test-bat
+```
+
+runs `bash dev/bat/test/run.sh` against an isolated temporary `bat` config and cache directory.

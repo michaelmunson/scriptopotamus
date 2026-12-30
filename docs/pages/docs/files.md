@@ -68,8 +68,8 @@ A bare name finds the file in the project's lib or a global directory. Any file 
 An import pastes the file into the importer:
 
 - Its functions and named commands become the importer's.
-- Its top-level statements run as part of the importer.
-- Its root command `.()` is left out when the importer defines its own. Otherwise it becomes the importer's. With `--as`, it becomes the command or function of that scope.
+- Its top-level statements run as part of the importer unless `--no-exec` is passed (which keeps definitions and variable declarations while skipping top-level executable code).
+- Its root command `.()` becomes a bash function named after the file stem (never taking over the importer's root command). With `--as`, it becomes the command or function of that scope.
 
 Function names are not namespaced unless the file is imported with `--as`, so keep a file that others import to one concern.
 

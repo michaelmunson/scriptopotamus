@@ -436,23 +436,26 @@ fn env_aliases_every_lib_unless_info_disables_it() {
 }
 
 #[test]
-fn the_importers_root_command_wins_over_an_imported_one() {
+fn imported_root_command_binds_as_a_function_and_never_hijacks_the_importer() {
     let home = tempfile_dir();
     let project = tempfile_dir();
     write(
         project.join("tool.scrippo"),
-        ".()\n  -> \"imported root\"\nhelper() -> \"helper\"\n",
+        ".([who<str=\"world\">])\n  -> \"imported root: $who\"\nhelper() -> \"helper\"\n",
     );
     write(
         project.join("app.scrippo"),
-        "@import ./tool.scrippo\n.()\n  -> \"own root\"\n  helper\n",
+        "@import ./tool.scrippo\n.()\n  -> \"own root\"\n  tool ada\n  helper\n",
     );
-    // Without a root of its own, the importer still takes the imported one.
-    write(project.join("alias.scrippo"), "@import ./tool.scrippo\n");
+    // Without a root of its own, the importer still gets `tool` as a function
+    // and never runs tool's root automatically as its own entrypoint.
+    write(project.join("caller.scrippo"), "@import ./tool.scrippo\ntool\n");
+    write(project.join("quiet.scrippo"), "@import ./tool.scrippo\n");
 
     for (file, expected) in [
-        ("app.scrippo", "own root\nhelper\n"),
-        ("alias.scrippo", "imported root\n"),
+        ("app.scrippo", "own root\nimported root: ada\nhelper\n"),
+        ("caller.scrippo", "imported root: world\n"),
+        ("quiet.scrippo", ""),
     ] {
         let output = run_script(&home, &project, &[file]);
         assert!(

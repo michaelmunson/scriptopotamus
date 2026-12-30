@@ -237,19 +237,17 @@ pub fn emit_function_params(em: &mut Emitter, fn_label: &str, params: &[Param]) 
     Ok(())
 }
 
-/// Quote a literal default such as `two words` so bash keeps it as one value.
-/// Other defaults, and any the shell is meant to expand, are written as is.
+/// Quote an unquoted non-plain default such as `two words` so bash keeps it as
+/// one value. Quoted defaults and shell expansions are written as is.
 fn default_word(ty: &Type, default: &str) -> String {
-    let literal = ty
-        .literals
-        .iter()
-        .flatten()
-        .any(|l| l.trim_matches('"') == default);
     let expands = default.starts_with('~') || default.contains(['$', '`', '\\', '"', '\'']);
     let plain = default
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || "_./:,+=@%-".contains(c));
-    if literal && !expands && !plain {
+    let collection = matches!(ty.kind, TypeKind::List | TypeKind::Dict)
+        && default.starts_with('(')
+        && default.ends_with(')');
+    if !expands && !plain && !collection {
         format!("'{default}'")
     } else {
         default.to_string()
